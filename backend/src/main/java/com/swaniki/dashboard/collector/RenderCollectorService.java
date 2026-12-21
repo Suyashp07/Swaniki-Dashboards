@@ -1,7 +1,9 @@
 package com.swaniki.dashboard.collector;
 
+import com.swaniki.dashboard.entity.ProjectEntity;
 import com.swaniki.dashboard.entity.ServiceResourceEntity;
 import com.swaniki.dashboard.repository.PlanQuotaRepository;
+import com.swaniki.dashboard.repository.ProjectRepository;
 import com.swaniki.dashboard.repository.ServiceResourceRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,6 +29,7 @@ public class RenderCollectorService {
     @Value("${swaniki.providers.render.api-key:}")
     private String apiKey;
 
+    private final ProjectRepository projectRepository;
     private final ServiceResourceRepository serviceResourceRepository;
     private final PlanQuotaRepository planQuotaRepository;
     private final HttpClient httpClient = HttpClient.newBuilder()
@@ -35,9 +38,11 @@ public class RenderCollectorService {
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public RenderCollectorService(
+            ProjectRepository projectRepository,
             ServiceResourceRepository serviceResourceRepository,
             PlanQuotaRepository planQuotaRepository
     ) {
+        this.projectRepository = projectRepository;
         this.serviceResourceRepository = serviceResourceRepository;
         this.planQuotaRepository = planQuotaRepository;
     }
@@ -69,34 +74,66 @@ public class RenderCollectorService {
             }
 
             List<ServiceResourceEntity> allServices = serviceResourceRepository.findAll();
-            int matched = 0;
+            int synced = 0;
 
             for (JsonNode item : root) {
                 JsonNode svc = item.path("service");
                 String name = svc.path("name").asText("");
+                if (name.isBlank()) continue;
+
                 String suspended = svc.path("suspended").asText("not_suspended");
                 String plan = svc.path("serviceDetails").path("plan").asText("");
                 String region = svc.path("serviceDetails").path("region").asText("");
+                String serviceUrl = svc.path("serviceDetails").path("url").asText("");
 
-                for (ServiceResourceEntity entity : allServices) {
-                    if ("Render".equalsIgnoreCase(entity.getProvider())
-                            && !name.isBlank()
-                            && entity.getName().toLowerCase().contains(name.toLowerCase())) {
-                        if (!plan.isBlank()) {
-                            entity.setPlanName("Render " + capitalize(plan));
-                        }
-                        if (!region.isBlank()) {
-                            entity.setHostLocation(capitalize(region));
-                        }
-                        if ("suspended".equalsIgnoreCase(suspended)) {
-                            entity.setStatus("DOWN");
-                            entity.setLiveDetail("Suspended on Render");
-                        }
-                        entity.setTelemetrySource("RENDER_API");
-                        entity.setLastSyncedAt(Instant.now());
-                        matched++;
+                ServiceResourceEntity target = allServices.stream()
+                        .filter(e -> "Render".equalsIgnoreCase(e.getProvider())
+                                && e.getName().toLowerCase().contains(name.toLowerCase()))
+                        .findFirst()
+                        .orElse(null);
+
+                if (target == null) {
+                    ProjectEntity renderProject = projectRepository.findBySlug("render-workspace")
+                            .orElseGet(() -> {
+                                ProjectEntity p = new ProjectEntity();
+                                p.setSlug("render-workspace");
+                                p.setName("Render Account Services");
+                                p.setDescription("Live services discovered from your Render API key.");
+                                p.setEnvironment("Production");
+                                p.setStatus("HEALTHY");
+                                return projectRepository.save(p);
+                            });
+
+                    target = new ServiceResourceEntity();
+                    target.setProject(renderProject);
+                    target.setName(name);
+                    target.setRole("Service");
+                    target.setProvider("Render");
+                    target.setHostLocation(region.isBlank() ? "Render" : capitalize(region));
+                    target.setEndpointUrl(serviceUrl.isBlank() ? null : serviceUrl);
+                    target.setPlanName(plan.isBlank() ? "Render" : "Render " + capitalize(plan));
+                    target.setStatus("HEALTHY");
+                    target.setTelemetrySource("RENDER_API");
+                    if ("free".equalsIgnoreCase(plan)) {
+                        target.setRamLimitMb(512.0);
                     }
+                    allServices.add(target);
+                } else {
+                    if (!plan.isBlank()) {
+                        target.setPlanName("Render " + capitalize(plan));
+                    }
+                    if (!region.isBlank()) {
+                        target.setHostLocation(capitalize(region));
+                    }
+                    target.setTelemetrySource("RENDER_API");
                 }
+
+                if ("suspended".equalsIgnoreCase(suspended)) {
+                    target.setStatus("DOWN");
+                    target.setLiveDetail("Suspended on Render");
+                }
+                target.setLastSyncedAt(Instant.now());
+                synced++;
             }
 
             serviceResourceRepository.saveAll(allServices);
@@ -107,8 +144,8 @@ public class RenderCollectorService {
                         planQuotaRepository.save(q);
                     });
 
-            log.info("Synced {} Render services via Render API", matched);
-            return matched > 0;
+            log.info("Synced {} Render services via Render API", synced);
+            return synced > 0;
         } catch (Exception e) {
             log.debug("Render API sync failed: {}", e.getMessage());
             return false;

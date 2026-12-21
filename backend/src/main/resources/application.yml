@@ -1,6 +1,8 @@
 spring:
   application:
     name: swaniki-dashboard
+  config:
+    import: optional:file:.env[.properties],optional:file:../.env[.properties]
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:dev}
   jpa:
@@ -17,9 +19,9 @@ swaniki:
   aws:
     ssh:
       enabled: ${SWANIKI_AWS_SSH_ENABLED:true}
-      host: ${SWANIKI_AWS_SSH_HOST:15.206.246.11}
+      host: ${SWANIKI_AWS_SSH_HOST:}
       user: ${SWANIKI_AWS_SSH_USER:ubuntu}
-      key-path: ${SWANIKI_AWS_SSH_KEY_PATH:/Users/suyashpandey/Downloads/yash-honda-key.pem}
+      key-path: ${SWANIKI_AWS_SSH_KEY_PATH:}
   providers:
     aws:
       enabled: ${AWS_COLLECTOR_ENABLED:false}

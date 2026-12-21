@@ -3,42 +3,27 @@ interface RadialGaugeProps {
   used: number | null;
   limit: number | null;
   size?: number;
-  accent?: 'cyan' | 'emerald' | 'indigo' | 'amber';
 }
 
-const ACCENT_STROKES = {
-  cyan: '#22d3ee',
-  emerald: '#34d399',
-  indigo: '#818cf8',
-  amber: '#fbbf24',
-};
-
-export function RadialGauge({
-  label,
-  used,
-  limit,
-  size = 112,
-  accent = 'cyan',
-}: RadialGaugeProps) {
+export function RadialGauge({ label, used, limit, size = 104 }: RadialGaugeProps) {
   const hasData = used !== null && limit !== null && limit > 0;
   const pct = hasData ? Math.min(100, Math.round((used / limit) * 100)) : 0;
 
-  const strokeWidth = 9;
+  const strokeWidth = 8;
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference - (pct / 100) * circumference;
 
-  const strokeColor =
-    !hasData
-      ? 'rgba(148, 163, 184, 0.25)'
-      : pct >= 85
-        ? '#f43f5e'
-        : pct >= 70
-          ? '#fbbf24'
-          : ACCENT_STROKES[accent];
+  const strokeColor = !hasData
+    ? '#cbd5e1'
+    : pct >= 85
+      ? '#dc2626'
+      : pct >= 70
+        ? '#d97706'
+        : '#0f172a';
 
   return (
-    <div className="flex flex-col items-center justify-center gap-2.5">
+    <div className="flex flex-col items-center justify-center gap-2">
       <div className="relative flex items-center justify-center" style={{ width: size, height: size }}>
         <svg width={size} height={size} className="-rotate-90">
           <circle
@@ -46,7 +31,7 @@ export function RadialGauge({
             cy={size / 2}
             r={radius}
             fill="none"
-            stroke="rgba(30, 41, 59, 0.85)"
+            stroke="#e2e8f0"
             strokeWidth={strokeWidth}
           />
           {hasData ? (
@@ -60,10 +45,7 @@ export function RadialGauge({
               strokeLinecap="round"
               strokeDasharray={circumference}
               strokeDashoffset={dashOffset}
-              style={{
-                transition: 'stroke-dashoffset 700ms ease',
-                filter: `drop-shadow(0 0 8px ${strokeColor}66)`,
-              }}
+              style={{ transition: 'stroke-dashoffset 500ms ease' }}
             />
           ) : (
             <circle
@@ -71,22 +53,22 @@ export function RadialGauge({
               cy={size / 2}
               r={radius}
               fill="none"
-              stroke="rgba(148, 163, 184, 0.28)"
+              stroke="#cbd5e1"
               strokeWidth={strokeWidth}
-              strokeDasharray="5 6"
+              strokeDasharray="4 5"
             />
           )}
         </svg>
 
-        <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <div className="absolute inset-0 flex items-center justify-center">
           {hasData ? (
-            <span className="text-lg font-semibold text-white">{pct}%</span>
+            <span className="text-base font-semibold text-slate-900">{pct}%</span>
           ) : (
-            <span className="text-[11px] font-medium text-slate-500">Awaiting</span>
+            <span className="text-[11px] text-slate-400">Awaiting</span>
           )}
         </div>
       </div>
-      <span className="text-xs font-medium tracking-wide text-slate-300">{label}</span>
+      <span className="text-xs font-medium text-slate-600">{label}</span>
     </div>
   );
 }

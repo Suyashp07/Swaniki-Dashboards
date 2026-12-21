@@ -47,7 +47,6 @@ Swaniki Dashboard/
 │       ├── api/
 │       │   └── dashboardApi.ts         # Typed REST client for Spring Boot API
 │       ├── components/
-│       │   ├── Sidebar.tsx
 │       │   ├── MetricBar.tsx
 │       │   ├── RadialGauge.tsx         # SVG radial donut gauges (no numeric clutter)
 │       │   ├── LatencySparkline.tsx    # Live HTTP probe latency sparklines
@@ -98,4 +97,4 @@ Swaniki Dashboard/
 ---
 
 ## 4. Changelog
-- **2026-12-21:** Removed all dummy/hardcoded metrics; wired real deployed Yash Honda URLs (`yash-honda-attendance-dashboard-new.vercel.app`, `15.206.246.11`, `yash-honda-whatsapp-bridge.onrender.com`, `yash-honda-enquiry-crm.onrender.com`) to `LiveProbeService`; redesigned UI to graphical-only radial gauges, status orbs, and live latency sparklines.
+- **2026-12-21 (v2):** Removed all dummy/hardcoded metrics; wired real deployed Yash Honda URLs to `LiveProbeService`; simplified UI to a clean white single-page graphical layout (removed sidebar tabs, icons, and dark glassmorphism).

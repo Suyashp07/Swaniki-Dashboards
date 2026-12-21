@@ -1,0 +1,21 @@
+# OS & IDE
+.DS_Store
+.idea/
+.vscode/
+*.iml
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.env
+frontend/.env.local
+
+# Backend
+backend/target/
+backend/.mvn/wrapper/maven-wrapper.jar
+*.log
+*.h2.db
+*.mv.db
+*.trace.db
+application-local.yml
+.env

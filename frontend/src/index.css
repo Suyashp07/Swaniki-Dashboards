@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    background-color: #070b14;
+    background-image:
+      radial-gradient(ellipse 80% 50% at 15% -10%, rgba(34, 211, 238, 0.12), transparent),
+      radial-gradient(ellipse 60% 45% at 85% 0%, rgba(99, 102, 241, 0.12), transparent),
+      radial-gradient(ellipse 50% 40% at 50% 100%, rgba(16, 185, 129, 0.06), transparent);
+    background-attachment: fixed;
+    min-height: 100vh;
+  }
+}
+
+.ambient-card {
+  background: rgba(15, 23, 42, 0.58);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  box-shadow: 0 12px 40px -16px rgba(0, 0, 0, 0.65);
+}
+
+.ambient-card:hover {
+  border-color: rgba(148, 163, 184, 0.22);
+}

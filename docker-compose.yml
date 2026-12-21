@@ -1,0 +1,15 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: swaniki-postgres
+    environment:
+      POSTGRES_DB: swaniki_dashboard
+      POSTGRES_USER: swaniki
+      POSTGRES_PASSWORD: swaniki_dev_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  pgdata:

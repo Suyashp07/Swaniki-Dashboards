@@ -1,0 +1,53 @@
+spring:
+  application:
+    name: swaniki-dashboard
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: update
+
+server:
+  port: ${PORT:8080}
+
+swaniki:
+  agent:
+    api-key: ${SWANIKI_AGENT_KEY:dev-agent-key}
+  providers:
+    aws:
+      enabled: ${AWS_COLLECTOR_ENABLED:false}
+      region: ${AWS_REGION:ap-south-1}
+    render:
+      enabled: ${RENDER_COLLECTOR_ENABLED:false}
+      api-key: ${RENDER_API_KEY:}
+    vercel:
+      enabled: ${VERCEL_COLLECTOR_ENABLED:false}
+      token: ${VERCEL_TOKEN:}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+---
+spring:
+  config:
+    activate:
+      on-profile: dev
+  datasource:
+    url: jdbc:h2:mem:swaniki;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+
+---
+spring:
+  config:
+    activate:
+      on-profile: prod
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/swaniki_dashboard}
+    username: ${DATABASE_USER:swaniki}
+    password: ${DATABASE_PASSWORD:swaniki_dev_password}

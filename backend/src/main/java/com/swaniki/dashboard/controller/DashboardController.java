@@ -1,0 +1,62 @@
+package com.swaniki.dashboard.controller;
+
+import com.swaniki.dashboard.dto.AgentIngestRequest;
+import com.swaniki.dashboard.dto.OverviewResponse;
+import com.swaniki.dashboard.service.DashboardService;
+import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api")
+public class DashboardController {
+
+    private final DashboardService dashboardService;
+
+    @Value("${swaniki.agent.api-key:dev-agent-key}")
+    private String expectedAgentKey;
+
+    @Value("${swaniki.providers.aws.enabled:false}")
+    private boolean awsEnabled;
+
+    @Value("${swaniki.providers.render.enabled:false}")
+    private boolean renderEnabled;
+
+    @Value("${swaniki.providers.vercel.enabled:false}")
+    private boolean vercelEnabled;
+
+    public DashboardController(DashboardService dashboardService) {
+        this.dashboardService = dashboardService;
+    }
+
+    @GetMapping("/overview")
+    public OverviewResponse getOverview() {
+        return dashboardService.getOverview();
+    }
+
+    @GetMapping("/providers/status")
+    public Map<String, Object> getProviderStatus() {
+        return Map.of(
+                "aws", Map.of("connected", awsEnabled, "mode", awsEnabled ? "CloudWatch API" : "EC2 Agent / Seeded"),
+                "render", Map.of("connected", renderEnabled, "mode", renderEnabled ? "Render REST API" : "Seeded Snapshot"),
+                "vercel", Map.of("connected", vercelEnabled, "mode", vercelEnabled ? "Vercel REST API" : "Seeded Snapshot")
+        );
+    }
+
+    @PostMapping("/agent/ingest")
+    public ResponseEntity<Map<String, Object>> ingestAgentMetrics(
+            @RequestHeader(value = "X-Swaniki-Agent-Key", required = false) String agentKey,
+            @Valid @RequestBody AgentIngestRequest request
+    ) {
+        if (agentKey == null || !agentKey.equals(expectedAgentKey)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("error", "Invalid agent key"));
+        }
+        int updated = dashboardService.ingestAgentMetrics(request);
+        return ResponseEntity.ok(Map.of("updatedServices", updated));
+    }
+}

@@ -1,13 +1,13 @@
 package com.swaniki.dashboard.collector;
 
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
 import com.swaniki.dashboard.entity.ServiceResourceEntity;
 import com.swaniki.dashboard.repository.ServiceResourceRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManager;
@@ -22,6 +22,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 @Service
 public class LiveProbeService {
@@ -41,18 +42,17 @@ public class LiveProbeService {
     @Transactional
     public int probeAllServices() {
         List<ServiceResourceEntity> services = serviceResourceRepository.findAll();
-        int probed = 0;
+        List<ServiceResourceEntity> probeTargets = services.stream()
+                .filter(s -> s.getEndpointUrl() != null && !s.getEndpointUrl().isBlank())
+                .toList();
 
-        for (ServiceResourceEntity service : services) {
-            if (service.getEndpointUrl() == null || service.getEndpointUrl().isBlank()) {
-                continue;
-            }
-            probeSingle(service);
-            probed++;
-        }
+        List<CompletableFuture<Void>> futures = probeTargets.stream()
+                .map(service -> CompletableFuture.runAsync(() -> probeSingle(service)))
+                .toList();
 
-        serviceResourceRepository.saveAll(services);
-        return probed;
+        CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
+        serviceResourceRepository.saveAll(probeTargets);
+        return probeTargets.size();
     }
 
     private void probeSingle(ServiceResourceEntity service) {
@@ -60,7 +60,7 @@ public class LiveProbeService {
         try {
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(service.getEndpointUrl()))
-                    .timeout(Duration.ofSeconds(8))
+                    .timeout(Duration.ofSeconds(5))
                     .GET()
                     .build();
 
@@ -79,7 +79,7 @@ public class LiveProbeService {
             }
 
             if (code >= 200 && code < 400) {
-                service.setStatus(latencyMs > 2500 ? "DEGRADED" : "HEALTHY");
+                service.setStatus(latencyMs > 3000 ? "DEGRADED" : "HEALTHY");
             } else {
                 service.setStatus("DEGRADED");
             }
@@ -100,13 +100,11 @@ public class LiveProbeService {
         }
         try {
             JsonNode json = objectMapper.readTree(body);
-            // Attendance Backend /api/health
             if (json.has("dbMode")) {
                 boolean ok = json.path("ok").asBoolean(false);
                 String dbMode = json.path("dbMode").asText("db");
                 return ok ? ("DB: " + dbMode + " OK") : ("DB: " + json.path("code").asText("ERROR"));
             }
-            // WhatsApp Bridge /health
             if (json.has("engine") && json.has("status")) {
                 return json.path("engine").asText() + ": " + json.path("status").asText();
             }
@@ -141,11 +139,11 @@ public class LiveProbeService {
             sslContext.init(null, trustAll, new java.security.SecureRandom());
             return HttpClient.newBuilder()
                     .sslContext(sslContext)
-                    .connectTimeout(Duration.ofSeconds(6))
+                    .connectTimeout(Duration.ofSeconds(4))
                     .followRedirects(HttpClient.Redirect.NORMAL)
                     .build();
         } catch (Exception e) {
-            return HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(6)).build();
+            return HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(4)).build();
         }
     }
 }

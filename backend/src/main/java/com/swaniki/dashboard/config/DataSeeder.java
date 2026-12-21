@@ -8,10 +8,13 @@ import com.swaniki.dashboard.entity.ProjectEntity;
 import com.swaniki.dashboard.entity.ServiceResourceEntity;
 import com.swaniki.dashboard.repository.PlanQuotaRepository;
 import com.swaniki.dashboard.repository.ProjectRepository;
+import jakarta.annotation.PostConstruct;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 @Component
 public class DataSeeder implements CommandLineRunner {
@@ -36,14 +39,21 @@ public class DataSeeder implements CommandLineRunner {
         this.renderCollectorService = renderCollectorService;
     }
 
-    @Override
-    public void run(String... args) {
+    @PostConstruct
+    @Transactional
+    public void seedBeforeServerStarts() {
         if (projectRepository.count() == 0) {
             seedRealRegistry();
         }
-        liveProbeService.probeAllServices();
-        awsSshCollectorService.collect();
-        renderCollectorService.collect();
+    }
+
+    @Override
+    public void run(String... args) {
+        CompletableFuture.runAsync(() -> {
+            liveProbeService.probeAllServices();
+            awsSshCollectorService.collect();
+            renderCollectorService.collect();
+        });
     }
 
     private void seedRealRegistry() {

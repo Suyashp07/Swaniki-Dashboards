@@ -14,7 +14,10 @@ export function App() {
     setLoading(true);
     setError(null);
     try {
-      const data = runLiveProbe ? await triggerLiveSync() : await fetchOverview();
+      let data = runLiveProbe ? await triggerLiveSync() : await fetchOverview();
+      if (!runLiveProbe && (data.projects.length === 0 || (data.healthyServices === 0 && data.warningServices === 0))) {
+        data = await triggerLiveSync();
+      }
       setOverview(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to reach backend');

@@ -6,7 +6,7 @@ set -euo pipefail
 
 API_URL="${SWANIKI_API_URL:-http://localhost:8080/api/agent/ingest}"
 AGENT_KEY="${SWANIKI_AGENT_KEY:-dev-agent-key}"
-HOST_ID="${SWANIKI_HOST_ID:-aws-ec2-15.206.246.11}"
+HOST_ID="${SWANIKI_HOST_ID:-15.206.246.11}"
 
 # Read RAM in MB using free -m (Linux)
 RAM_TOTAL_MB=$(free -m | awk '/^Mem:/ {print $2}')

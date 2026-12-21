@@ -4,8 +4,8 @@
 
 set -euo pipefail
 
-API_URL="${SWANIKI_API_URL:-http://localhost:8080/api/agent/ingest}"
-AGENT_KEY="${SWANIKI_AGENT_KEY:-dev-agent-key}"
+API_URL="${SWANIKI_API_URL:-"https://swaniki-dashboards-1020875564461.europe-west1.run.app/api/agent/ingest"}"
+AGENT_KEY="${SWANIKI_AGENT_KEY:-"SWt24d53-l9i5-7z63-m70k-9q4b9v24f8e2"
 HOST_ID="${SWANIKI_HOST_ID:-15.206.246.11}"
 
 # Read RAM in MB using free -m (Linux)

@@ -1,23 +1,29 @@
 package com.swaniki.dashboard.dto;
 
 import java.time.Instant;
+import java.util.List;
 
 public record ServiceResourceDto(
         Long id,
         String name,
         String role,
         String provider,
-        String hostOrRegion,
+        String hostLocation,
+        String endpointUrl,
         String planName,
         String status,
-        double ramUsedMb,
-        double ramLimitMb,
-        double diskUsedGb,
-        double diskLimitGb,
-        double cpuPercent,
-        double bandwidthUsedGb,
-        double bandwidthLimitGb,
-        double monthlySpendUsd,
-        double monthlyBudgetUsd,
+        String telemetrySource,
+        Long latencyMs,
+        Integer httpStatus,
+        List<Long> latencyHistory,
+        Double ramUsedMb,
+        Double ramLimitMb,
+        Double diskUsedGb,
+        Double diskLimitGb,
+        Double cpuPercent,
+        Double bandwidthUsedGb,
+        Double bandwidthLimitGb,
+        Double monthlySpendUsd,
+        Double monthlyBudgetUsd,
         Instant lastSyncedAt
 ) {}

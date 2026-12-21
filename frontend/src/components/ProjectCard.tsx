@@ -1,6 +1,7 @@
-import { Server, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { Server } from 'lucide-react';
 import type { Project } from '../types/dashboard';
 import { MetricBar } from './MetricBar';
+import { LatencySparkline } from './LatencySparkline';
 
 const PROVIDER_BADGES: Record<string, string> = {
   AWS: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
@@ -8,31 +9,30 @@ const PROVIDER_BADGES: Record<string, string> = {
   Vercel: 'bg-slate-200/10 text-slate-200 border-slate-400/30',
 };
 
-export function ProjectCard({ project }: { project: Project }) {
-  const hasWarning = project.services.some((s) => s.status !== 'HEALTHY');
+const STATUS_ORB: Record<string, string> = {
+  HEALTHY: 'bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.75)]',
+  DEGRADED: 'bg-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.75)]',
+  DOWN: 'bg-rose-500 shadow-[0_0_12px_rgba(244,63,94,0.85)]',
+  UNKNOWN: 'bg-slate-500',
+};
 
+export function ProjectCard({ project }: { project: Project }) {
   return (
     <div className="ambient-card rounded-2xl p-6 transition-all duration-300">
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-800/80 pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800/80 pb-4">
         <div>
-          <div className="flex items-center gap-2.5">
-            <h3 className="text-lg font-semibold text-white tracking-tight">{project.name}</h3>
-            <span className="rounded-full bg-slate-800/90 px-2.5 py-0.5 text-[11px] font-medium text-slate-300 border border-slate-700/60">
-              {project.environment}
-            </span>
-          </div>
-          <p className="mt-1 text-sm text-slate-400">{project.description}</p>
+          <h3 className="text-lg font-semibold text-white tracking-tight">{project.name}</h3>
+          <p className="mt-0.5 text-xs text-slate-400">{project.description}</p>
         </div>
 
-        <div
-          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium border ${
-            hasWarning
-              ? 'bg-amber-500/10 text-amber-300 border-amber-500/30'
-              : 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30'
-          }`}
-        >
-          {hasWarning ? <AlertTriangle className="h-3.5 w-3.5" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
-          {hasWarning ? 'Attention Needed' : 'All Healthy'}
+        <div className="flex items-center gap-2">
+          {project.services.map((s) => (
+            <span
+              key={s.id}
+              title={`${s.name}: ${s.status}`}
+              className={`h-2.5 w-2.5 rounded-full ${STATUS_ORB[s.status] ?? STATUS_ORB.UNKNOWN}`}
+            />
+          ))}
         </div>
       </div>
 
@@ -42,48 +42,38 @@ export function ProjectCard({ project }: { project: Project }) {
             key={service.id}
             className="rounded-xl bg-slate-900/65 p-4 border border-slate-800/80 flex flex-col justify-between gap-4"
           >
-            <div>
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Server className="h-4 w-4 text-cyan-400 shrink-0" />
-                  <span className="text-sm font-medium text-slate-100 leading-snug">{service.name}</span>
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <span className={`h-2.5 w-2.5 rounded-full shrink-0 ${STATUS_ORB[service.status] ?? STATUS_ORB.UNKNOWN}`} />
+                <div>
+                  <div className="flex items-center gap-1.5">
+                    <Server className="h-3.5 w-3.5 text-cyan-400 shrink-0" />
+                    <span className="text-sm font-medium text-slate-100 leading-snug">{service.name}</span>
+                  </div>
+                  <p className="mt-1 text-[11px] text-slate-400">{service.planName}</p>
                 </div>
-                <span
-                  className={`shrink-0 rounded-md border px-2 py-0.5 text-[11px] font-medium ${
-                    PROVIDER_BADGES[service.provider] ?? 'bg-slate-800 text-slate-300 border-slate-700'
-                  }`}
-                >
-                  {service.provider}
-                </span>
               </div>
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-400">
-                <span>{service.role}</span>
-                <span>•</span>
-                <span>{service.hostOrRegion}</span>
-                <span>•</span>
-                <span className="text-cyan-300/90">{service.planName}</span>
-              </div>
-            </div>
-
-            <div className="space-y-3">
-              {service.ramLimitMb > 0 && (
-                <MetricBar label="RAM" used={service.ramUsedMb} limit={service.ramLimitMb} unit="MB" />
-              )}
-              <MetricBar label="Disk Space" used={service.diskUsedGb} limit={service.diskLimitGb} unit="GB" decimals={1} />
-              <MetricBar
-                label="Bandwidth"
-                used={service.bandwidthUsedGb}
-                limit={service.bandwidthLimitGb}
-                unit="GB"
-                decimals={1}
-              />
-            </div>
-
-            <div className="flex items-center justify-between border-t border-slate-800/70 pt-2.5 text-[11px] text-slate-400">
-              <span>CPU Load: <strong className="text-slate-200">{service.cpuPercent.toFixed(1)}%</strong></span>
-              <span className={service.status === 'HEALTHY' ? 'text-emerald-400' : 'text-amber-300'}>
-                {service.status}
+              <span
+                className={`shrink-0 rounded-md border px-2 py-0.5 text-[11px] font-medium ${
+                  PROVIDER_BADGES[service.provider] ?? 'bg-slate-800 text-slate-300 border-slate-700'
+                }`}
+              >
+                {service.provider}
               </span>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] text-slate-400">
+                <span>Live Pulse</span>
+                <span className="text-slate-300">{service.status}</span>
+              </div>
+              <LatencySparkline points={service.latencyHistory} status={service.status} />
+            </div>
+
+            <div className="space-y-2.5">
+              <MetricBar label="RAM" used={service.ramUsedMb} limit={service.ramLimitMb} />
+              <MetricBar label="Disk" used={service.diskUsedGb} limit={service.diskLimitGb} />
+              <MetricBar label="Bandwidth" used={service.bandwidthUsedGb} limit={service.bandwidthLimitGb} />
             </div>
           </div>
         ))}

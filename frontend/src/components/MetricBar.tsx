@@ -1,26 +1,12 @@
 interface MetricBarProps {
   label: string;
-  used: number;
-  limit: number;
-  unit: string;
-  decimals?: number;
+  used: number | null;
+  limit: number | null;
 }
 
-export function MetricBar({ label, used, limit, unit, decimals = 0 }: MetricBarProps) {
-  if (limit <= 0) {
-    return (
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between text-xs text-slate-400">
-          <span>{label}</span>
-          <span className="text-slate-500">N/A on tier</span>
-        </div>
-        <div className="h-1.5 w-full rounded-full bg-slate-800/70" />
-      </div>
-    );
-  }
-
-  const pct = Math.min(100, Math.round((used / limit) * 100));
-  const remaining = Math.max(0, limit - used);
+export function MetricBar({ label, used, limit }: MetricBarProps) {
+  const hasData = used !== null && limit !== null && limit > 0;
+  const pct = hasData ? Math.min(100, Math.round((used / limit) * 100)) : 0;
 
   const barColor =
     pct >= 85
@@ -31,18 +17,21 @@ export function MetricBar({ label, used, limit, unit, decimals = 0 }: MetricBarP
 
   return (
     <div className="space-y-1.5">
-      <div className="flex items-center justify-between text-xs">
+      <div className="flex items-center justify-between text-[11px]">
         <span className="text-slate-300 font-medium">{label}</span>
-        <span className="text-slate-400 tabular-nums">
-          <span className="text-slate-100 font-medium">{used.toFixed(decimals)}</span> / {limit.toFixed(decimals)} {unit}
-          <span className="ml-2 text-emerald-400/90">({remaining.toFixed(decimals)} {unit} left)</span>
+        <span className={hasData ? 'text-cyan-300 font-medium' : 'text-slate-500'}>
+          {hasData ? `${pct}% used` : 'Awaiting live feed'}
         </span>
       </div>
       <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800/80">
-        <div
-          className={`h-full rounded-full bg-gradient-to-r transition-all duration-700 ${barColor}`}
-          style={{ width: `${pct}%` }}
-        />
+        {hasData ? (
+          <div
+            className={`h-full rounded-full bg-gradient-to-r transition-all duration-700 ${barColor}`}
+            style={{ width: `${pct}%` }}
+          />
+        ) : (
+          <div className="h-full w-full bg-slate-800/40" />
+        )}
       </div>
     </div>
   );

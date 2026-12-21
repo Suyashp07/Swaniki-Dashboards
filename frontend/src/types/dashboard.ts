@@ -3,19 +3,24 @@ export interface ServiceResource {
   name: string;
   role: string;
   provider: 'AWS' | 'Render' | 'Vercel' | string;
-  hostOrRegion: string;
+  hostLocation: string;
+  endpointUrl: string | null;
   planName: string;
-  status: 'HEALTHY' | 'WARNING' | 'CRITICAL' | string;
-  ramUsedMb: number;
-  ramLimitMb: number;
-  diskUsedGb: number;
-  diskLimitGb: number;
-  cpuPercent: number;
-  bandwidthUsedGb: number;
-  bandwidthLimitGb: number;
-  monthlySpendUsd: number;
-  monthlyBudgetUsd: number;
-  lastSyncedAt: string;
+  status: 'HEALTHY' | 'DEGRADED' | 'DOWN' | 'UNKNOWN' | string;
+  telemetrySource: string;
+  latencyMs: number | null;
+  httpStatus: number | null;
+  latencyHistory: number[];
+  ramUsedMb: number | null;
+  ramLimitMb: number | null;
+  diskUsedGb: number | null;
+  diskLimitGb: number | null;
+  cpuPercent: number | null;
+  bandwidthUsedGb: number | null;
+  bandwidthLimitGb: number | null;
+  monthlySpendUsd: number | null;
+  monthlyBudgetUsd: number | null;
+  lastSyncedAt: string | null;
 }
 
 export interface Project {
@@ -33,17 +38,18 @@ export interface PlanQuota {
   provider: string;
   accountLabel: string;
   planName: string;
+  telemetryConnected: boolean;
   resetDayOfMonth: number;
-  ramUsedMb: number;
-  ramLimitMb: number;
-  diskUsedGb: number;
-  diskLimitGb: number;
-  bandwidthUsedGb: number;
-  bandwidthLimitGb: number;
-  buildMinutesUsed: number;
-  buildMinutesLimit: number;
-  monthlyCostUsd: number;
-  monthlyBudgetUsd: number;
+  ramUsedMb: number | null;
+  ramLimitMb: number | null;
+  diskUsedGb: number | null;
+  diskLimitGb: number | null;
+  bandwidthUsedGb: number | null;
+  bandwidthLimitGb: number | null;
+  buildMinutesUsed: number | null;
+  buildMinutesLimit: number | null;
+  monthlyCostUsd: number | null;
+  monthlyBudgetUsd: number | null;
 }
 
 export interface OverviewResponse {
@@ -51,12 +57,12 @@ export interface OverviewResponse {
   totalServices: number;
   healthyServices: number;
   warningServices: number;
-  totalRamUsedMb: number;
-  totalRamLimitMb: number;
-  totalDiskUsedGb: number;
-  totalDiskLimitGb: number;
-  totalMonthlyCostUsd: number;
-  totalMonthlyBudgetUsd: number;
+  totalRamUsedMb: number | null;
+  totalRamLimitMb: number | null;
+  totalDiskUsedGb: number | null;
+  totalDiskLimitGb: number | null;
+  totalMonthlyCostUsd: number | null;
+  totalMonthlyBudgetUsd: number | null;
   alerts: string[];
   projects: Project[];
   planQuotas: PlanQuota[];

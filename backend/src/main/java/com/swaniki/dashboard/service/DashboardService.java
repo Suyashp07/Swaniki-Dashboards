@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 @Service
@@ -41,8 +42,10 @@ public class DashboardService {
         int warningServices = 0;
         double totalRamUsed = 0;
         double totalRamLimit = 0;
+        boolean hasRam = false;
         double totalDiskUsed = 0;
         double totalDiskLimit = 0;
+        boolean hasDisk = false;
         List<String> alerts = new ArrayList<>();
 
         for (ProjectEntity p : projects) {
@@ -50,43 +53,45 @@ public class DashboardService {
                 totalServices++;
                 if ("HEALTHY".equalsIgnoreCase(s.getStatus())) {
                     healthyServices++;
-                } else {
+                } else if ("DEGRADED".equalsIgnoreCase(s.getStatus()) || "DOWN".equalsIgnoreCase(s.getStatus())) {
                     warningServices++;
+                    alerts.add(String.format("%s (%s) is %s", s.getName(), s.getProvider(), s.getStatus()));
                 }
-                totalRamUsed += s.getRamUsedMb();
-                totalRamLimit += s.getRamLimitMb();
-                totalDiskUsed += s.getDiskUsedGb();
-                totalDiskLimit += s.getDiskLimitGb();
 
-                if (s.getRamLimitMb() > 0 && (s.getRamUsedMb() / s.getRamLimitMb()) >= 0.80) {
-                    alerts.add(String.format("%s (%s) RAM is at %.0f%% (%.0f / %.0f MB)",
-                            s.getName(), s.getProvider(),
-                            (s.getRamUsedMb() / s.getRamLimitMb()) * 100,
-                            s.getRamUsedMb(), s.getRamLimitMb()));
+                if (s.getRamUsedMb() != null && s.getRamLimitMb() != null && s.getRamLimitMb() > 0) {
+                    hasRam = true;
+                    totalRamUsed += s.getRamUsedMb();
+                    totalRamLimit += s.getRamLimitMb();
+                    if ((s.getRamUsedMb() / s.getRamLimitMb()) >= 0.80) {
+                        alerts.add(String.format("%s (%s) RAM >= 80%%", s.getName(), s.getProvider()));
+                    }
                 }
-                if (s.getDiskLimitGb() > 0 && (s.getDiskUsedGb() / s.getDiskLimitGb()) >= 0.75) {
-                    alerts.add(String.format("%s (%s) Disk space is at %.0f%% (%.1f / %.1f GB)",
-                            s.getName(), s.getProvider(),
-                            (s.getDiskUsedGb() / s.getDiskLimitGb()) * 100,
-                            s.getDiskUsedGb(), s.getDiskLimitGb()));
+                if (s.getDiskUsedGb() != null && s.getDiskLimitGb() != null && s.getDiskLimitGb() > 0) {
+                    hasDisk = true;
+                    totalDiskUsed += s.getDiskUsedGb();
+                    totalDiskLimit += s.getDiskLimitGb();
+                    if ((s.getDiskUsedGb() / s.getDiskLimitGb()) >= 0.80) {
+                        alerts.add(String.format("%s (%s) Disk >= 80%%", s.getName(), s.getProvider()));
+                    }
                 }
             }
         }
 
-        double totalMonthlyCost = quotas.stream().mapToDouble(PlanQuotaEntity::getMonthlyCostUsd).sum();
-        double totalMonthlyBudget = quotas.stream().mapToDouble(PlanQuotaEntity::getMonthlyBudgetUsd).sum();
+        double totalCost = quotas.stream().filter(q -> q.getMonthlyCostUsd() != null).mapToDouble(PlanQuotaEntity::getMonthlyCostUsd).sum();
+        double totalBudget = quotas.stream().filter(q -> q.getMonthlyBudgetUsd() != null).mapToDouble(PlanQuotaEntity::getMonthlyBudgetUsd).sum();
+        boolean hasCost = quotas.stream().anyMatch(q -> q.getMonthlyCostUsd() != null);
 
         return new OverviewResponse(
                 projects.size(),
                 totalServices,
                 healthyServices,
                 warningServices,
-                totalRamUsed,
-                totalRamLimit,
-                totalDiskUsed,
-                totalDiskLimit,
-                totalMonthlyCost,
-                totalMonthlyBudget,
+                hasRam ? totalRamUsed : null,
+                hasRam ? totalRamLimit : null,
+                hasDisk ? totalDiskUsed : null,
+                hasDisk ? totalDiskLimit : null,
+                hasCost ? totalCost : null,
+                totalBudget > 0 ? totalBudget : null,
                 alerts,
                 projects.stream().map(this::toProjectDto).toList(),
                 quotas.stream().map(this::toPlanQuotaDto).toList()
@@ -108,13 +113,29 @@ public class DashboardService {
                 service.setDiskLimitGb(request.diskTotalGb());
             }
             service.setCpuPercent(request.cpuPercent());
+            service.setTelemetrySource("EC2_AGENT");
             service.setLastSyncedAt(Instant.now());
 
-            double ramPct = service.getRamLimitMb() > 0 ? service.getRamUsedMb() / service.getRamLimitMb() : 0;
-            double diskPct = service.getDiskLimitGb() > 0 ? service.getDiskUsedGb() / service.getDiskLimitGb() : 0;
-            service.setStatus((ramPct >= 0.80 || diskPct >= 0.80) ? "WARNING" : "HEALTHY");
+            double ramPct = (service.getRamLimitMb() != null && service.getRamLimitMb() > 0)
+                    ? service.getRamUsedMb() / service.getRamLimitMb() : 0;
+            double diskPct = (service.getDiskLimitGb() != null && service.getDiskLimitGb() > 0)
+                    ? service.getDiskUsedGb() / service.getDiskLimitGb() : 0;
+            service.setStatus((ramPct >= 0.80 || diskPct >= 0.80) ? "DEGRADED" : "HEALTHY");
         }
         serviceResourceRepository.saveAll(matching);
+
+        // Also update AWS PlanQuota with real EC2 agent data
+        planQuotaRepository.findAll().stream()
+                .filter(q -> "AWS".equalsIgnoreCase(q.getProvider()))
+                .forEach(q -> {
+                    q.setTelemetryConnected(true);
+                    q.setRamUsedMb(request.ramUsedMb());
+                    q.setRamLimitMb(request.ramTotalMb());
+                    q.setDiskUsedGb(request.diskUsedGb());
+                    q.setDiskLimitGb(request.diskTotalGb());
+                    planQuotaRepository.save(q);
+                });
+
         return matching.size();
     }
 
@@ -131,14 +152,27 @@ public class DashboardService {
     }
 
     private ServiceResourceDto toServiceDto(ServiceResourceEntity s) {
+        List<Long> history = List.of();
+        if (s.getLatencyHistory() != null && !s.getLatencyHistory().isBlank()) {
+            history = Arrays.stream(s.getLatencyHistory().split(","))
+                    .map(String::trim)
+                    .filter(v -> !v.isEmpty())
+                    .map(Long::parseLong)
+                    .toList();
+        }
         return new ServiceResourceDto(
                 s.getId(),
                 s.getName(),
                 s.getRole(),
                 s.getProvider(),
                 s.getHostLocation(),
+                s.getEndpointUrl(),
                 s.getPlanName(),
                 s.getStatus(),
+                s.getTelemetrySource(),
+                s.getLatencyMs(),
+                s.getHttpStatus(),
+                history,
                 s.getRamUsedMb(),
                 s.getRamLimitMb(),
                 s.getDiskUsedGb(),
@@ -158,6 +192,7 @@ public class DashboardService {
                 q.getProvider(),
                 q.getAccountLabel(),
                 q.getPlanName(),
+                q.isTelemetryConnected(),
                 q.getResetDayOfMonth(),
                 q.getRamUsedMb(),
                 q.getRamLimitMb(),

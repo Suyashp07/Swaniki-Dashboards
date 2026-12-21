@@ -49,6 +49,8 @@ Swaniki Dashboard/
 │       ├── components/
 │       │   ├── Sidebar.tsx
 │       │   ├── MetricBar.tsx
+│       │   ├── RadialGauge.tsx         # SVG radial donut gauges (no numeric clutter)
+│       │   ├── LatencySparkline.tsx    # Live HTTP probe latency sparklines
 │       │   └── ProjectCard.tsx
 │       └── types/
 │           └── dashboard.ts            # TypeScript models matching Spring Boot DTOs
@@ -85,10 +87,8 @@ Swaniki Dashboard/
 │           ├── service/
 │           │   └── DashboardService.java
 │           └── collector/
-│               ├── MetricSyncScheduler.java
-│               ├── AwsCollectorService.java
-│               ├── RenderCollectorService.java
-│               └── VercelCollectorService.java
+│               ├── LiveProbeService.java   # Real HTTP reachability & latency probing
+│               └── MetricSyncScheduler.java
 │
 └── agent/
     ├── ec2-metrics-agent.sh            # Lightweight OS RAM & Disk reporter for AWS EC2
@@ -98,4 +98,4 @@ Swaniki Dashboard/
 ---
 
 ## 4. Changelog
-- **2026-12-21:** Initialized React (Vite + TypeScript + Tailwind) + Spring Boot 4.2 (Java 17) monorepo structure, living documentation, EC2 agent script, and ambient UI dashboard. Verified both backend (`./mvnw test`) and frontend (`npm run build`) pass.
+- **2026-12-21:** Removed all dummy/hardcoded metrics; wired real deployed Yash Honda URLs (`yash-honda-attendance-dashboard-new.vercel.app`, `15.206.246.11`, `yash-honda-whatsapp-bridge.onrender.com`, `yash-honda-enquiry-crm.onrender.com`) to `LiveProbeService`; redesigned UI to graphical-only radial gauges, status orbs, and live latency sparklines.

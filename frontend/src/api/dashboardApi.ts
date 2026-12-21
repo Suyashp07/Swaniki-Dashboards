@@ -10,6 +10,14 @@ export async function fetchOverview(): Promise<OverviewResponse> {
   return res.json();
 }
 
+export async function triggerLiveSync(): Promise<OverviewResponse> {
+  const res = await fetch(`${API_BASE}/sync`, { method: 'POST' });
+  if (!res.ok) {
+    throw new Error(`Failed to sync live probes (${res.status})`);
+  }
+  return res.json();
+}
+
 export async function fetchProviderStatus(): Promise<ProviderStatus> {
   const res = await fetch(`${API_BASE}/providers/status`);
   if (!res.ok) {

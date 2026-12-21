@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { RefreshCw, AlertCircle, Cpu, HardDrive, Wallet, Activity, CheckCircle2 } from 'lucide-react';
-import { fetchOverview, fetchProviderStatus } from './api/dashboardApi';
+import { RefreshCw, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { fetchOverview, fetchProviderStatus, triggerLiveSync } from './api/dashboardApi';
 import type { OverviewResponse, ProviderStatus } from './types/dashboard';
 import { Sidebar, type NavTab } from './components/Sidebar';
 import { ProjectCard } from './components/ProjectCard';
+import { RadialGauge } from './components/RadialGauge';
 import { MetricBar } from './components/MetricBar';
 
 export function App() {
@@ -13,11 +14,14 @@ export function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadData = async () => {
+  const loadData = async (runLiveProbe = false) => {
     setLoading(true);
     setError(null);
     try {
-      const [ov, prov] = await Promise.all([fetchOverview(), fetchProviderStatus()]);
+      const [ov, prov] = await Promise.all([
+        runLiveProbe ? triggerLiveSync() : fetchOverview(),
+        fetchProviderStatus(),
+      ]);
       setOverview(ov);
       setProviders(prov);
     } catch (err) {
@@ -28,7 +32,7 @@ export function App() {
   };
 
   useEffect(() => {
-    loadData();
+    loadData(false);
   }, []);
 
   return (
@@ -39,23 +43,23 @@ export function App() {
         <header className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 className="text-2xl font-semibold text-white tracking-tight">
-              {activeTab === 'overview' && 'Infrastructure Overview'}
-              {activeTab === 'projects' && 'Yash Honda & Internal Projects'}
-              {activeTab === 'plans' && 'Purchased Plans & Remaining Quota'}
-              {activeTab === 'providers' && 'Provider Connections & EC2 Agent'}
+              {activeTab === 'overview' && 'Ambient Infrastructure Pulse'}
+              {activeTab === 'projects' && 'Live Project Topology'}
+              {activeTab === 'plans' && 'Purchased Plans & Remaining Capacity'}
+              {activeTab === 'providers' && 'Connected Telemetry Sources'}
             </h2>
             <p className="mt-1 text-sm text-slate-400">
-              Plain-English analytics of space, RAM, server health, and remaining plan capacity.
+              Visual-only health, resource saturation, and plan capacity across AWS, Render, and Vercel.
             </p>
           </div>
 
           <button
-            onClick={loadData}
+            onClick={() => loadData(true)}
             disabled={loading}
             className="inline-flex items-center gap-2 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700/70 px-4 py-2 text-sm font-medium text-slate-200 transition cursor-pointer disabled:opacity-50"
           >
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
+            Live Probe
           </button>
         </header>
 
@@ -64,7 +68,7 @@ export function App() {
             <AlertCircle className="h-5 w-5 text-rose-400 shrink-0 mt-0.5" />
             <div className="text-sm">
               <p className="font-medium">Backend Connection Issue</p>
-              <p className="mt-1 text-rose-300/80">{error}. Ensure Spring Boot is running on port 8080.</p>
+              <p className="mt-1 text-rose-300/80">{error}</p>
             </div>
           </div>
         )}
@@ -72,79 +76,49 @@ export function App() {
         {overview && (
           <>
             {(activeTab === 'overview' || activeTab === 'plans') && (
-              <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                <div className="ambient-card rounded-2xl p-5">
-                  <div className="flex items-center justify-between text-slate-400 text-xs font-medium">
-                    <span>SYSTEM HEALTH</span>
-                    <Activity className="h-4 w-4 text-emerald-400" />
-                  </div>
-                  <p className="mt-3 text-2xl font-semibold text-white">
-                    {overview.healthyServices} / {overview.totalServices}
-                    <span className="ml-2 text-xs font-normal text-slate-400">services healthy</span>
-                  </p>
-                  <p className="mt-1 text-xs text-amber-300">
-                    {overview.warningServices} needing attention
-                  </p>
-                </div>
-
-                <div className="ambient-card rounded-2xl p-5">
-                  <div className="flex items-center justify-between text-slate-400 text-xs font-medium">
-                    <span>TOTAL RAM USED</span>
-                    <Cpu className="h-4 w-4 text-cyan-400" />
-                  </div>
-                  <p className="mt-3 text-2xl font-semibold text-white tabular-nums">
-                    {Math.round(overview.totalRamUsedMb)} <span className="text-sm font-normal text-slate-400">MB</span>
-                  </p>
-                  <p className="mt-1 text-xs text-emerald-400 tabular-nums">
-                    {Math.max(0, Math.round(overview.totalRamLimitMb - overview.totalRamUsedMb))} MB remaining of{' '}
-                    {Math.round(overview.totalRamLimitMb)} MB
-                  </p>
-                </div>
-
-                <div className="ambient-card rounded-2xl p-5">
-                  <div className="flex items-center justify-between text-slate-400 text-xs font-medium">
-                    <span>DISK SPACE USED</span>
-                    <HardDrive className="h-4 w-4 text-indigo-400" />
-                  </div>
-                  <p className="mt-3 text-2xl font-semibold text-white tabular-nums">
-                    {overview.totalDiskUsedGb.toFixed(1)}{' '}
-                    <span className="text-sm font-normal text-slate-400">GB</span>
-                  </p>
-                  <p className="mt-1 text-xs text-emerald-400 tabular-nums">
-                    {Math.max(0, overview.totalDiskLimitGb - overview.totalDiskUsedGb).toFixed(1)} GB left of{' '}
-                    {overview.totalDiskLimitGb.toFixed(1)} GB
-                  </p>
-                </div>
-
-                <div className="ambient-card rounded-2xl p-5">
-                  <div className="flex items-center justify-between text-slate-400 text-xs font-medium">
-                    <span>MONTHLY BUDGET</span>
-                    <Wallet className="h-4 w-4 text-amber-400" />
-                  </div>
-                  <p className="mt-3 text-2xl font-semibold text-white tabular-nums">
-                    ${overview.totalMonthlyCostUsd.toFixed(2)}
-                  </p>
-                  <p className="mt-1 text-xs text-slate-400 tabular-nums">
-                    of ${overview.totalMonthlyBudgetUsd.toFixed(2)} monthly cap
-                  </p>
+              <section className="ambient-card rounded-2xl p-6">
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-6 place-items-center">
+                  <RadialGauge
+                    label="Live Services Healthy"
+                    used={overview.healthyServices}
+                    limit={overview.totalServices}
+                    accent="emerald"
+                  />
+                  <RadialGauge
+                    label="RAM Saturation"
+                    used={overview.totalRamUsedMb}
+                    limit={overview.totalRamLimitMb}
+                    accent="cyan"
+                  />
+                  <RadialGauge
+                    label="Disk Space Used"
+                    used={overview.totalDiskUsedGb}
+                    limit={overview.totalDiskLimitGb}
+                    accent="indigo"
+                  />
+                  <RadialGauge
+                    label="Monthly Budget"
+                    used={overview.totalMonthlyCostUsd}
+                    limit={overview.totalMonthlyBudgetUsd}
+                    accent="amber"
+                  />
                 </div>
               </section>
             )}
 
             {activeTab === 'overview' && overview.alerts.length > 0 && (
               <section className="ambient-card rounded-2xl p-5 border-amber-500/25">
-                <h3 className="text-sm font-semibold text-amber-300 flex items-center gap-2">
-                  <AlertCircle className="h-4 w-4" />
-                  Active Capacity Alerts
-                </h3>
-                <ul className="mt-3 space-y-2 text-sm text-slate-300">
+                <div className="flex flex-wrap items-center gap-3">
                   {overview.alerts.map((alert, idx) => (
-                    <li key={idx} className="flex items-center gap-2">
-                      <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+                    <span
+                      key={idx}
+                      className="inline-flex items-center gap-2 rounded-full bg-amber-500/10 border border-amber-500/30 px-3 py-1 text-xs text-amber-200"
+                    >
+                      <span className="h-2 w-2 rounded-full bg-amber-400 animate-pulse" />
                       {alert}
-                    </li>
+                    </span>
                   ))}
-                </ul>
+                </div>
               </section>
             )}
 
@@ -159,7 +133,7 @@ export function App() {
             {activeTab === 'plans' && (
               <section className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
                 {overview.planQuotas.map((quota) => (
-                  <div key={quota.id} className="ambient-card rounded-2xl p-6 space-y-4">
+                  <div key={quota.id} className="ambient-card rounded-2xl p-6 space-y-5">
                     <div className="flex items-start justify-between">
                       <div>
                         <span className="text-xs font-semibold uppercase tracking-wider text-cyan-400">
@@ -168,25 +142,24 @@ export function App() {
                         <h3 className="mt-0.5 text-lg font-semibold text-white">{quota.planName}</h3>
                         <p className="text-xs text-slate-400">{quota.accountLabel}</p>
                       </div>
-                      <span className="rounded-lg bg-slate-800 px-2.5 py-1 text-xs text-slate-300">
-                        Resets day {quota.resetDayOfMonth}
-                      </span>
+                      <span
+                        className={`h-3 w-3 rounded-full mt-1 ${
+                          quota.telemetryConnected
+                            ? 'bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.7)]'
+                            : 'bg-slate-600'
+                        }`}
+                        title={quota.telemetryConnected ? 'Live Telemetry Connected' : 'Awaiting API Key / Agent'}
+                      />
                     </div>
 
-                    <div className="space-y-3 pt-2">
-                      <MetricBar label="RAM Pool" used={quota.ramUsedMb} limit={quota.ramLimitMb} unit="MB" />
-                      <MetricBar label="Storage" used={quota.diskUsedGb} limit={quota.diskLimitGb} unit="GB" decimals={1} />
-                      <MetricBar label="Bandwidth" used={quota.bandwidthUsedGb} limit={quota.bandwidthLimitGb} unit="GB" decimals={1} />
-                      {quota.buildMinutesLimit > 0 && (
-                        <MetricBar label="Build Minutes" used={quota.buildMinutesUsed} limit={quota.buildMinutesLimit} unit="min" />
-                      )}
+                    <div className="grid grid-cols-2 gap-4 py-2 place-items-center">
+                      <RadialGauge label="RAM" used={quota.ramUsedMb} limit={quota.ramLimitMb} size={92} accent="cyan" />
+                      <RadialGauge label="Storage" used={quota.diskUsedGb} limit={quota.diskLimitGb} size={92} accent="indigo" />
                     </div>
 
-                    <div className="border-t border-slate-800 pt-3 flex items-center justify-between text-xs text-slate-400">
-                      <span>Monthly Spend</span>
-                      <span className="text-slate-200 font-medium">
-                        ${quota.monthlyCostUsd.toFixed(2)} / ${quota.monthlyBudgetUsd.toFixed(2)}
-                      </span>
+                    <div className="space-y-3">
+                      <MetricBar label="Bandwidth" used={quota.bandwidthUsedGb} limit={quota.bandwidthLimitGb} />
+                      <MetricBar label="Build Quota" used={quota.buildMinutesUsed} limit={quota.buildMinutesLimit} />
                     </div>
                   </div>
                 ))}
@@ -197,7 +170,7 @@ export function App() {
               <section className="space-y-6">
                 <div className="grid gap-4 md:grid-cols-3">
                   {Object.entries(providers).map(([name, info]) => (
-                    <div key={name} className="ambient-card rounded-2xl p-5">
+                    <div key={name} className="ambient-card rounded-2xl p-5 space-y-2">
                       <div className="flex items-center justify-between">
                         <h3 className="text-base font-semibold uppercase text-white">{name}</h3>
                         <span
@@ -206,20 +179,17 @@ export function App() {
                           }`}
                         >
                           <CheckCircle2 className="h-3.5 w-3.5" />
-                          {info.connected ? 'Live API' : info.mode}
+                          {info.mode}
                         </span>
                       </div>
-                      <p className="mt-2 text-xs text-slate-400">
-                        Configure environment variables in <code className="text-cyan-300">application.yml</code> to enable live polling.
-                      </p>
                     </div>
                   ))}
                 </div>
 
                 <div className="ambient-card rounded-2xl p-6 space-y-3">
-                  <h3 className="text-base font-semibold text-white">AWS EC2 Agent (`15.206.246.11`)</h3>
+                  <h3 className="text-base font-semibold text-white">Connect Real RAM & Disk Telemetry</h3>
                   <p className="text-sm text-slate-400">
-                    Run <code className="text-cyan-300">agent/ec2-metrics-agent.sh</code> on your EC2 server via cron to stream real-time OS RAM and Disk usage directly to <code className="text-cyan-300">POST /api/agent/ingest</code>.
+                    Live HTTP reachability and latency are already active. To populate real RAM, Disk, and Bandwidth gauges without dummy data, run <code className="text-cyan-300">agent/ec2-metrics-agent.sh</code> on <code className="text-cyan-300">15.206.246.11</code> and set <code className="text-cyan-300">RENDER_API_KEY</code> / <code className="text-cyan-300">VERCEL_TOKEN</code> in <code className="text-cyan-300">application.yml</code>.
                   </p>
                 </div>
               </section>

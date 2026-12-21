@@ -1,5 +1,6 @@
 package com.swaniki.dashboard.controller;
 
+import com.swaniki.dashboard.collector.LiveProbeService;
 import com.swaniki.dashboard.dto.AgentIngestRequest;
 import com.swaniki.dashboard.dto.OverviewResponse;
 import com.swaniki.dashboard.service.DashboardService;
@@ -16,6 +17,7 @@ import java.util.Map;
 public class DashboardController {
 
     private final DashboardService dashboardService;
+    private final LiveProbeService liveProbeService;
 
     @Value("${swaniki.agent.api-key:dev-agent-key}")
     private String expectedAgentKey;
@@ -29,8 +31,9 @@ public class DashboardController {
     @Value("${swaniki.providers.vercel.enabled:false}")
     private boolean vercelEnabled;
 
-    public DashboardController(DashboardService dashboardService) {
+    public DashboardController(DashboardService dashboardService, LiveProbeService liveProbeService) {
         this.dashboardService = dashboardService;
+        this.liveProbeService = liveProbeService;
     }
 
     @GetMapping("/overview")
@@ -38,12 +41,18 @@ public class DashboardController {
         return dashboardService.getOverview();
     }
 
+    @PostMapping("/sync")
+    public OverviewResponse triggerLiveSync() {
+        liveProbeService.probeAllServices();
+        return dashboardService.getOverview();
+    }
+
     @GetMapping("/providers/status")
     public Map<String, Object> getProviderStatus() {
         return Map.of(
-                "aws", Map.of("connected", awsEnabled, "mode", awsEnabled ? "CloudWatch API" : "EC2 Agent / Seeded"),
-                "render", Map.of("connected", renderEnabled, "mode", renderEnabled ? "Render REST API" : "Seeded Snapshot"),
-                "vercel", Map.of("connected", vercelEnabled, "mode", vercelEnabled ? "Vercel REST API" : "Seeded Snapshot")
+                "aws", Map.of("connected", awsEnabled, "mode", awsEnabled ? "CloudWatch API" : "Live Probe + EC2 Agent"),
+                "render", Map.of("connected", renderEnabled, "mode", renderEnabled ? "Render API" : "Live Probe (Needs RENDER_API_KEY for RAM/Disk)"),
+                "vercel", Map.of("connected", vercelEnabled, "mode", vercelEnabled ? "Vercel API" : "Live Probe (Needs VERCEL_TOKEN for Bandwidth)")
         );
     }
 

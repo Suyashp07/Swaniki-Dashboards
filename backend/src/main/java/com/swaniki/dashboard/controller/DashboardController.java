@@ -27,11 +27,11 @@ public class DashboardController {
     @Value("${swaniki.providers.aws.enabled:false}")
     private boolean awsEnabled;
 
-    @Value("${swaniki.providers.render.enabled:false}")
-    private boolean renderEnabled;
+    @Value("${swaniki.providers.render.api-key:}")
+    private String renderApiKey;
 
-    @Value("${swaniki.providers.vercel.enabled:false}")
-    private boolean vercelEnabled;
+    @Value("${swaniki.providers.vercel.token:}")
+    private String vercelToken;
 
     public DashboardController(
             DashboardService dashboardService,
@@ -60,10 +60,12 @@ public class DashboardController {
 
     @GetMapping("/providers/status")
     public Map<String, Object> getProviderStatus() {
+        boolean renderConnected = renderApiKey != null && !renderApiKey.isBlank();
+        boolean vercelConnected = vercelToken != null && !vercelToken.isBlank();
         return Map.of(
                 "aws", Map.of("connected", awsEnabled, "mode", awsEnabled ? "CloudWatch API" : "Live Probe + EC2 Agent"),
-                "render", Map.of("connected", renderEnabled, "mode", renderEnabled ? "Render API" : "Live Probe (Needs RENDER_API_KEY for RAM/Disk)"),
-                "vercel", Map.of("connected", vercelEnabled, "mode", vercelEnabled ? "Vercel API" : "Live Probe (Needs VERCEL_TOKEN for Bandwidth)")
+                "render", Map.of("connected", renderConnected, "mode", renderConnected ? "Render API" : "Live Probe (Needs RENDER_API_KEY)"),
+                "vercel", Map.of("connected", vercelConnected, "mode", vercelConnected ? "Vercel API" : "Live Probe (Needs VERCEL_TOKEN)")
         );
     }
 

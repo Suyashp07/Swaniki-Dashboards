@@ -1,5 +1,7 @@
 package com.swaniki.dashboard.collector;
 
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.swaniki.dashboard.entity.ServiceResourceEntity;
 import com.swaniki.dashboard.repository.ServiceResourceRepository;
 import org.slf4j.Logger;
@@ -29,6 +31,7 @@ public class LiveProbeService {
 
     private final ServiceResourceRepository serviceResourceRepository;
     private final HttpClient httpClient;
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     public LiveProbeService(ServiceResourceRepository serviceResourceRepository) {
         this.serviceResourceRepository = serviceResourceRepository;
@@ -61,7 +64,7 @@ public class LiveProbeService {
                     .GET()
                     .build();
 
-            HttpResponse<Void> response = httpClient.send(request, HttpResponse.BodyHandlers.discarding());
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
             long latencyMs = Math.max(1, (System.nanoTime() - startNanos) / 1_000_000);
             int code = response.statusCode();
 
@@ -69,6 +72,7 @@ public class LiveProbeService {
             service.setLatencyMs(latencyMs);
             service.setLastSyncedAt(Instant.now());
             service.setLatencyHistory(appendHistory(service.getLatencyHistory(), latencyMs));
+            service.setLiveDetail(extractLiveDetail(response.body()));
 
             if ("UNCONNECTED".equals(service.getTelemetrySource())) {
                 service.setTelemetrySource("LIVE_PROBE");
@@ -85,8 +89,31 @@ public class LiveProbeService {
             service.setHttpStatus(0);
             service.setLatencyMs(latencyMs);
             service.setLastSyncedAt(Instant.now());
+            service.setLiveDetail("Unreachable");
             service.setStatus("DOWN");
         }
+    }
+
+    private String extractLiveDetail(String body) {
+        if (body == null || body.isBlank() || !body.trim().startsWith("{")) {
+            return "Online";
+        }
+        try {
+            JsonNode json = objectMapper.readTree(body);
+            // Attendance Backend /api/health
+            if (json.has("dbMode")) {
+                boolean ok = json.path("ok").asBoolean(false);
+                String dbMode = json.path("dbMode").asText("db");
+                return ok ? ("DB: " + dbMode + " OK") : ("DB: " + json.path("code").asText("ERROR"));
+            }
+            // WhatsApp Bridge /health
+            if (json.has("engine") && json.has("status")) {
+                return json.path("engine").asText() + ": " + json.path("status").asText();
+            }
+        } catch (Exception ignored) {
+            // Fall through to generic Online
+        }
+        return "Online";
     }
 
     private String appendHistory(String existing, long latest) {

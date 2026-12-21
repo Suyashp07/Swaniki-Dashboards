@@ -15,6 +15,7 @@ public record ServiceResourceDto(
         String telemetrySource,
         Long latencyMs,
         Integer httpStatus,
+        String liveDetail,
         List<Long> latencyHistory,
         Double ramUsedMb,
         Double ramLimitMb,

@@ -172,6 +172,7 @@ public class DashboardService {
                 s.getTelemetrySource(),
                 s.getLatencyMs(),
                 s.getHttpStatus(),
+                s.getLiveDetail(),
                 history,
                 s.getRamUsedMb(),
                 s.getRamLimitMb(),

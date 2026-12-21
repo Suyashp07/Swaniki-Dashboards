@@ -10,6 +10,7 @@ export interface ServiceResource {
   telemetrySource: string;
   latencyMs: number | null;
   httpStatus: number | null;
+  liveDetail: string | null;
   latencyHistory: number[];
   ramUsedMb: number | null;
   ramLimitMb: number | null;

@@ -41,6 +41,7 @@ public class ServiceResourceEntity {
     private Long latencyMs;
     private Integer httpStatus;
     private String latencyHistory; // Comma-separated recent real probe latencies
+    private String liveDetail; // Real parsed signal e.g. "PostgreSQL OK" or "Baileys: connected"
 
     private Double ramUsedMb;
     private Double ramLimitMb;
@@ -78,6 +79,8 @@ public class ServiceResourceEntity {
     public void setHttpStatus(Integer httpStatus) { this.httpStatus = httpStatus; }
     public String getLatencyHistory() { return latencyHistory; }
     public void setLatencyHistory(String latencyHistory) { this.latencyHistory = latencyHistory; }
+    public String getLiveDetail() { return liveDetail; }
+    public void setLiveDetail(String liveDetail) { this.liveDetail = liveDetail; }
     public Double getRamUsedMb() { return ramUsedMb; }
     public void setRamUsedMb(Double ramUsedMb) { this.ramUsedMb = ramUsedMb; }
     public Double getRamLimitMb() { return ramLimitMb; }

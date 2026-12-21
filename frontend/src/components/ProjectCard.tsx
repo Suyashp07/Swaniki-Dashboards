@@ -39,7 +39,10 @@ export function ProjectCard({ project }: { project: Project }) {
                 <span className={`h-2.5 w-2.5 rounded-full shrink-0 ${STATUS_DOT[service.status] ?? STATUS_DOT.UNKNOWN}`} />
                 <div>
                   <p className="text-sm font-medium text-slate-900">{service.name}</p>
-                  <p className="text-[11px] text-slate-500">{service.planName}</p>
+                  <p className="text-[11px] text-slate-500">
+                    {service.planName}
+                    {service.liveDetail ? ` • ${service.liveDetail}` : ''}
+                  </p>
                 </div>
               </div>
               <span className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-700">

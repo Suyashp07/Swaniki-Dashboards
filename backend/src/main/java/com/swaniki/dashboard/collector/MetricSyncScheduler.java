@@ -11,16 +11,23 @@ public class MetricSyncScheduler {
     private static final Logger log = LoggerFactory.getLogger(MetricSyncScheduler.class);
     private final LiveProbeService liveProbeService;
     private final AwsSshCollectorService awsSshCollectorService;
+    private final RenderCollectorService renderCollectorService;
 
-    public MetricSyncScheduler(LiveProbeService liveProbeService, AwsSshCollectorService awsSshCollectorService) {
+    public MetricSyncScheduler(
+            LiveProbeService liveProbeService,
+            AwsSshCollectorService awsSshCollectorService,
+            RenderCollectorService renderCollectorService
+    ) {
         this.liveProbeService = liveProbeService;
         this.awsSshCollectorService = awsSshCollectorService;
+        this.renderCollectorService = renderCollectorService;
     }
 
     @Scheduled(fixedDelayString = "60000", initialDelayString = "5000")
     public void syncProviders() {
         int probed = liveProbeService.probeAllServices();
         boolean sshOk = awsSshCollectorService.collect();
-        log.debug("Sync complete [probed={}, awsSsh={}]", probed, sshOk);
+        boolean renderOk = renderCollectorService.collect();
+        log.debug("Sync complete [probed={}, awsSsh={}, render={}]", probed, sshOk, renderOk);
     }
 }

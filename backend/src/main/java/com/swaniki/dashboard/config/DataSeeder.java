@@ -2,6 +2,7 @@ package com.swaniki.dashboard.config;
 
 import com.swaniki.dashboard.collector.AwsSshCollectorService;
 import com.swaniki.dashboard.collector.LiveProbeService;
+import com.swaniki.dashboard.collector.RenderCollectorService;
 import com.swaniki.dashboard.entity.PlanQuotaEntity;
 import com.swaniki.dashboard.entity.ProjectEntity;
 import com.swaniki.dashboard.entity.ServiceResourceEntity;
@@ -19,17 +20,20 @@ public class DataSeeder implements CommandLineRunner {
     private final PlanQuotaRepository planQuotaRepository;
     private final LiveProbeService liveProbeService;
     private final AwsSshCollectorService awsSshCollectorService;
+    private final RenderCollectorService renderCollectorService;
 
     public DataSeeder(
             ProjectRepository projectRepository,
             PlanQuotaRepository planQuotaRepository,
             LiveProbeService liveProbeService,
-            AwsSshCollectorService awsSshCollectorService
+            AwsSshCollectorService awsSshCollectorService,
+            RenderCollectorService renderCollectorService
     ) {
         this.projectRepository = projectRepository;
         this.planQuotaRepository = planQuotaRepository;
         this.liveProbeService = liveProbeService;
         this.awsSshCollectorService = awsSshCollectorService;
+        this.renderCollectorService = renderCollectorService;
     }
 
     @Override
@@ -39,6 +43,7 @@ public class DataSeeder implements CommandLineRunner {
         }
         liveProbeService.probeAllServices();
         awsSshCollectorService.collect();
+        renderCollectorService.collect();
     }
 
     private void seedRealRegistry() {

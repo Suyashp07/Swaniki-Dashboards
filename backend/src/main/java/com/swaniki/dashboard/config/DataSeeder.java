@@ -57,7 +57,7 @@ public class DataSeeder implements CommandLineRunner {
 
         ServiceResourceEntity attFrontend = createService(
                 attendance, "Attendance Web App", "Frontend", "Vercel",
-                "Global Edge", "https://yash-honda-attendance-dashboard-new.vercel.app",
+                "Global Edge (Cloudflare DNS: swaniki.com)", "https://yhhpams.swaniki.com",
                 "Vercel Hobby", null, null, 100.0
         );
         ServiceResourceEntity attBackend = createService(

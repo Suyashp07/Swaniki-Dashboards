@@ -1,3 +1,5 @@
+import { PolarAngleAxis, RadialBar, RadialBarChart } from 'recharts';
+
 interface RadialGaugeProps {
   label: string;
   used: number | null;
@@ -9,11 +11,6 @@ export function RadialGauge({ label, used, limit, size = 104 }: RadialGaugeProps
   const hasData = used !== null && limit !== null && limit > 0;
   const pct = hasData ? Math.min(100, Math.round((used / limit) * 100)) : 0;
 
-  const strokeWidth = 8;
-  const radius = (size - strokeWidth) / 2;
-  const circumference = 2 * Math.PI * radius;
-  const dashOffset = circumference - (pct / 100) * circumference;
-
   const strokeColor = !hasData
     ? '#cbd5e1'
     : pct >= 85
@@ -22,45 +19,34 @@ export function RadialGauge({ label, used, limit, size = 104 }: RadialGaugeProps
         ? '#d97706'
         : '#0f172a';
 
+  const data = [{ name: label, value: hasData ? pct : 0 }];
+
   return (
     <div className="flex flex-col items-center justify-center gap-2">
       <div className="relative flex items-center justify-center" style={{ width: size, height: size }}>
-        <svg width={size} height={size} className="-rotate-90">
-          <circle
-            cx={size / 2}
-            cy={size / 2}
-            r={radius}
-            fill="none"
-            stroke="#e2e8f0"
-            strokeWidth={strokeWidth}
+        <RadialBarChart
+          width={size}
+          height={size}
+          cx="50%"
+          cy="50%"
+          innerRadius={size / 2 - 12}
+          outerRadius={size / 2 - 4}
+          barSize={8}
+          data={data}
+          startAngle={90}
+          endAngle={-270}
+        >
+          <PolarAngleAxis type="number" domain={[0, 100]} angleAxisId={0} tick={false} />
+          <RadialBar
+            background={{ fill: hasData ? '#e2e8f0' : '#f1f5f9' }}
+            dataKey="value"
+            cornerRadius={4}
+            fill={strokeColor}
+            isAnimationActive={false}
           />
-          {hasData ? (
-            <circle
-              cx={size / 2}
-              cy={size / 2}
-              r={radius}
-              fill="none"
-              stroke={strokeColor}
-              strokeWidth={strokeWidth}
-              strokeLinecap="round"
-              strokeDasharray={circumference}
-              strokeDashoffset={dashOffset}
-              style={{ transition: 'stroke-dashoffset 500ms ease' }}
-            />
-          ) : (
-            <circle
-              cx={size / 2}
-              cy={size / 2}
-              r={radius}
-              fill="none"
-              stroke="#cbd5e1"
-              strokeWidth={strokeWidth}
-              strokeDasharray="4 5"
-            />
-          )}
-        </svg>
+        </RadialBarChart>
 
-        <div className="absolute inset-0 flex items-center justify-center">
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
           {hasData ? (
             <span className="text-base font-semibold text-slate-900">{pct}%</span>
           ) : (

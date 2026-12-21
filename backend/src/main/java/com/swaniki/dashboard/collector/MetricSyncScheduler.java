@@ -10,14 +10,17 @@ public class MetricSyncScheduler {
 
     private static final Logger log = LoggerFactory.getLogger(MetricSyncScheduler.class);
     private final LiveProbeService liveProbeService;
+    private final AwsSshCollectorService awsSshCollectorService;
 
-    public MetricSyncScheduler(LiveProbeService liveProbeService) {
+    public MetricSyncScheduler(LiveProbeService liveProbeService, AwsSshCollectorService awsSshCollectorService) {
         this.liveProbeService = liveProbeService;
+        this.awsSshCollectorService = awsSshCollectorService;
     }
 
     @Scheduled(fixedDelayString = "60000", initialDelayString = "5000")
     public void syncProviders() {
         int probed = liveProbeService.probeAllServices();
-        log.debug("Live probe completed for {} services", probed);
+        boolean sshOk = awsSshCollectorService.collect();
+        log.debug("Sync complete [probed={}, awsSsh={}]", probed, sshOk);
     }
 }

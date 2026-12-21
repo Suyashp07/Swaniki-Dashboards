@@ -18,6 +18,7 @@ public class DashboardController {
 
     private final DashboardService dashboardService;
     private final LiveProbeService liveProbeService;
+    private final com.swaniki.dashboard.collector.AwsSshCollectorService awsSshCollectorService;
 
     @Value("${swaniki.agent.api-key:dev-agent-key}")
     private String expectedAgentKey;
@@ -31,9 +32,14 @@ public class DashboardController {
     @Value("${swaniki.providers.vercel.enabled:false}")
     private boolean vercelEnabled;
 
-    public DashboardController(DashboardService dashboardService, LiveProbeService liveProbeService) {
+    public DashboardController(
+            DashboardService dashboardService,
+            LiveProbeService liveProbeService,
+            com.swaniki.dashboard.collector.AwsSshCollectorService awsSshCollectorService
+    ) {
         this.dashboardService = dashboardService;
         this.liveProbeService = liveProbeService;
+        this.awsSshCollectorService = awsSshCollectorService;
     }
 
     @GetMapping("/overview")
@@ -44,6 +50,7 @@ public class DashboardController {
     @PostMapping("/sync")
     public OverviewResponse triggerLiveSync() {
         liveProbeService.probeAllServices();
+        awsSshCollectorService.collect();
         return dashboardService.getOverview();
     }
 

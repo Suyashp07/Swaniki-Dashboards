@@ -14,6 +14,12 @@ server:
 swaniki:
   agent:
     api-key: ${SWANIKI_AGENT_KEY:dev-agent-key}
+  aws:
+    ssh:
+      enabled: ${SWANIKI_AWS_SSH_ENABLED:true}
+      host: ${SWANIKI_AWS_SSH_HOST:15.206.246.11}
+      user: ${SWANIKI_AWS_SSH_USER:ubuntu}
+      key-path: ${SWANIKI_AWS_SSH_KEY_PATH:/Users/suyashpandey/Downloads/yash-honda-key.pem}
   providers:
     aws:
       enabled: ${AWS_COLLECTOR_ENABLED:false}

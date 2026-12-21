@@ -86,7 +86,8 @@ Swaniki Dashboard/
 │           ├── service/
 │           │   └── DashboardService.java
 │           └── collector/
-│               ├── LiveProbeService.java   # Real HTTP reachability & latency probing
+│               ├── AwsSshCollectorService.java # Direct SSH key RAM & Disk collector
+│               ├── LiveProbeService.java       # Real HTTP reachability & latency probing
 │               └── MetricSyncScheduler.java
 │
 └── agent/

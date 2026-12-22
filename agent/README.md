@@ -9,5 +9,5 @@ crontab -e
 ```
 Add:
 ```cron
-*/2 * * * * SWANIKI_API_URL=https://your-swaniki-api/api/agent/ingest SWANIKI_AGENT_KEY=your-secret /opt/swaniki/ec2-metrics-agent.sh >/dev/null 2>&1
+*/2 * * * * SWANIKI_API_URL=https://your-swaniki-api/api/agent/ingest SWANIKI_AGENT_KEY=your-secret /opt/swaniki/ec2-metrics-agent.sh >/dev/null 2>&1dffgfg
 ```

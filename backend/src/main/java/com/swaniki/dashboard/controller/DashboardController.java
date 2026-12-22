@@ -54,6 +54,11 @@ public class DashboardController {
         this.serviceLogService = serviceLogService;
     }
 
+    @GetMapping("/health")
+    public Map<String, Object> getHealth() {
+        return Map.of("ok", true, "message", "hello ankit");
+    }
+
     @GetMapping("/overview")
     public OverviewResponse getOverview() {
         return dashboardService.getOverview();

@@ -1,6 +1,7 @@
 package com.swaniki.dashboard.collector;
 
 import com.swaniki.dashboard.entity.ServiceResourceEntity;
+import com.swaniki.dashboard.repository.PlanQuotaRepository;
 import com.swaniki.dashboard.repository.ServiceResourceRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -31,11 +32,16 @@ public class LiveProbeService {
     private static final int MAX_HISTORY = 12;
 
     private final ServiceResourceRepository serviceResourceRepository;
+    private final PlanQuotaRepository planQuotaRepository;
     private final HttpClient httpClient;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
-    public LiveProbeService(ServiceResourceRepository serviceResourceRepository) {
+    public LiveProbeService(
+            ServiceResourceRepository serviceResourceRepository,
+            PlanQuotaRepository planQuotaRepository
+    ) {
         this.serviceResourceRepository = serviceResourceRepository;
+        this.planQuotaRepository = planQuotaRepository;
         this.httpClient = buildHttpClient();
     }
 
@@ -52,6 +58,21 @@ public class LiveProbeService {
 
         CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
         serviceResourceRepository.saveAll(probeTargets);
+
+        // Aggregate any live Render RAM reported by /health endpoints into Render PlanQuota
+        double renderRamUsed = services.stream()
+                .filter(s -> "Render".equalsIgnoreCase(s.getProvider()) && s.getRamUsedMb() != null)
+                .mapToDouble(ServiceResourceEntity::getRamUsedMb)
+                .sum();
+        if (renderRamUsed > 0) {
+            planQuotaRepository.findAll().stream()
+                    .filter(q -> "Render".equalsIgnoreCase(q.getProvider()))
+                    .forEach(q -> {
+                        q.setRamUsedMb(renderRamUsed);
+                        planQuotaRepository.save(q);
+                    });
+        }
+
         return probeTargets.size();
     }
 
@@ -72,7 +93,7 @@ public class LiveProbeService {
             service.setLatencyMs(latencyMs);
             service.setLastSyncedAt(Instant.now());
             service.setLatencyHistory(appendHistory(service.getLatencyHistory(), latencyMs));
-            service.setLiveDetail(extractLiveDetail(response.body()));
+            applyHealthPayload(service, response.body());
 
             if ("UNCONNECTED".equals(service.getTelemetrySource())) {
                 service.setTelemetrySource("LIVE_PROBE");
@@ -94,24 +115,37 @@ public class LiveProbeService {
         }
     }
 
-    private String extractLiveDetail(String body) {
+    private void applyHealthPayload(ServiceResourceEntity service, String body) {
         if (body == null || body.isBlank() || !body.trim().startsWith("{")) {
-            return "Online";
+            service.setLiveDetail("Online");
+            return;
         }
         try {
             JsonNode json = objectMapper.readTree(body);
+            if (json.has("memoryMb") && json.get("memoryMb").isNumber()) {
+                service.setRamUsedMb(json.get("memoryMb").asDouble());
+                if (json.has("memoryLimitMb") && json.get("memoryLimitMb").isNumber()) {
+                    service.setRamLimitMb(json.get("memoryLimitMb").asDouble());
+                }
+            }
             if (json.has("dbMode")) {
                 boolean ok = json.path("ok").asBoolean(false);
                 String dbMode = json.path("dbMode").asText("db");
-                return ok ? ("DB: " + dbMode + " OK") : ("DB: " + json.path("code").asText("ERROR"));
+                service.setLiveDetail(ok ? ("DB: " + dbMode + " OK") : ("DB: " + json.path("code").asText("ERROR")));
+                return;
             }
             if (json.has("engine") && json.has("status")) {
-                return json.path("engine").asText() + ": " + json.path("status").asText();
+                service.setLiveDetail(json.path("engine").asText() + ": " + json.path("status").asText());
+                return;
+            }
+            if (json.has("service") && json.path("ok").asBoolean(false)) {
+                service.setLiveDetail("API OK");
+                return;
             }
         } catch (Exception ignored) {
             // Fall through to generic Online
         }
-        return "Online";
+        service.setLiveDetail("Online");
     }
 
     private String appendHistory(String existing, long latest) {

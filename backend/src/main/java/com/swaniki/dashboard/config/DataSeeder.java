@@ -92,7 +92,7 @@ public class DataSeeder implements CommandLineRunner {
 
         ServiceResourceEntity crmBackend = createService(
                 crm, "yash-honda-backend (Node + Prisma)", "Backend", "Render",
-                "Singapore", "https://yash-honda-enquiry-crm.onrender.com/api/docs",
+                "Singapore", "https://yash-honda-enquiry-crm.onrender.com/api/health",
                 "Render Free (512 MB)", 512.0, null, 100.0
         );
         crm.setServices(List.of(crmBackend));

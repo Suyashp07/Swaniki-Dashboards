@@ -44,7 +44,13 @@ public class DataSeeder implements CommandLineRunner {
     public void seedBeforeServerStarts() {
         if (projectRepository.count() == 0) {
             seedRealRegistry();
+            return;
         }
+        projectRepository.findAll().forEach(project ->
+                project.getServices().stream()
+                        .filter(s -> "https://yash-honda-enquiry-crm.onrender.com/api/health".equals(s.getEndpointUrl()))
+                        .forEach(s -> s.setEndpointUrl("https://yash-honda-enquiry-crm-cdic.onrender.com/api/health"))
+        );
     }
 
     @Override
@@ -92,7 +98,7 @@ public class DataSeeder implements CommandLineRunner {
 
         ServiceResourceEntity crmBackend = createService(
                 crm, "yash-honda-backend (Node + Prisma)", "Backend", "Render",
-                "Singapore", "https://yash-honda-enquiry-crm.onrender.com/api/health",
+                "Singapore", "https://yash-honda-enquiry-crm-cdic.onrender.com/api/health",
                 "Render Free (512 MB)", 512.0, null, 100.0
         );
         crm.setServices(List.of(crmBackend));

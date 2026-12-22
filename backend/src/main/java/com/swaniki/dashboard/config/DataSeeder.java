@@ -3,6 +3,7 @@ package com.swaniki.dashboard.config;
 import com.swaniki.dashboard.collector.AwsSshCollectorService;
 import com.swaniki.dashboard.collector.LiveProbeService;
 import com.swaniki.dashboard.collector.RenderCollectorService;
+import com.swaniki.dashboard.collector.VercelCollectorService;
 import com.swaniki.dashboard.entity.PlanQuotaEntity;
 import com.swaniki.dashboard.entity.ProjectEntity;
 import com.swaniki.dashboard.entity.ServiceResourceEntity;
@@ -26,6 +27,7 @@ public class DataSeeder implements CommandLineRunner {
     private final LiveProbeService liveProbeService;
     private final AwsSshCollectorService awsSshCollectorService;
     private final RenderCollectorService renderCollectorService;
+    private final VercelCollectorService vercelCollectorService;
 
     public DataSeeder(
             ProjectRepository projectRepository,
@@ -33,7 +35,8 @@ public class DataSeeder implements CommandLineRunner {
             PlanQuotaRepository planQuotaRepository,
             LiveProbeService liveProbeService,
             AwsSshCollectorService awsSshCollectorService,
-            RenderCollectorService renderCollectorService
+            RenderCollectorService renderCollectorService,
+            VercelCollectorService vercelCollectorService
     ) {
         this.projectRepository = projectRepository;
         this.serviceResourceRepository = serviceResourceRepository;
@@ -41,6 +44,7 @@ public class DataSeeder implements CommandLineRunner {
         this.liveProbeService = liveProbeService;
         this.awsSshCollectorService = awsSshCollectorService;
         this.renderCollectorService = renderCollectorService;
+        this.vercelCollectorService = vercelCollectorService;
     }
 
     @PostConstruct
@@ -58,6 +62,7 @@ public class DataSeeder implements CommandLineRunner {
             liveProbeService.probeAllServices();
             awsSshCollectorService.collect();
             renderCollectorService.collect();
+            vercelCollectorService.collect();
         });
     }
 

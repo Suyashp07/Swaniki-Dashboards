@@ -23,6 +23,7 @@ public class DashboardController {
     private final LiveProbeService liveProbeService;
     private final com.swaniki.dashboard.collector.AwsSshCollectorService awsSshCollectorService;
     private final com.swaniki.dashboard.collector.RenderCollectorService renderCollectorService;
+    private final com.swaniki.dashboard.collector.VercelCollectorService vercelCollectorService;
     private final ServiceLogService serviceLogService;
 
     @Value("${swaniki.agent.api-key:dev-agent-key}")
@@ -42,12 +43,14 @@ public class DashboardController {
             LiveProbeService liveProbeService,
             com.swaniki.dashboard.collector.AwsSshCollectorService awsSshCollectorService,
             com.swaniki.dashboard.collector.RenderCollectorService renderCollectorService,
+            com.swaniki.dashboard.collector.VercelCollectorService vercelCollectorService,
             ServiceLogService serviceLogService
     ) {
         this.dashboardService = dashboardService;
         this.liveProbeService = liveProbeService;
         this.awsSshCollectorService = awsSshCollectorService;
         this.renderCollectorService = renderCollectorService;
+        this.vercelCollectorService = vercelCollectorService;
         this.serviceLogService = serviceLogService;
     }
 
@@ -61,6 +64,7 @@ public class DashboardController {
         liveProbeService.probeAllServices();
         awsSshCollectorService.collect();
         renderCollectorService.collect();
+        vercelCollectorService.collect();
         return dashboardService.getOverview();
     }
 

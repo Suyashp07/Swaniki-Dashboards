@@ -102,7 +102,7 @@ public class LiveProbeService {
         try {
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(service.getEndpointUrl()))
-                    .timeout(Duration.ofSeconds(5))
+                    .timeout(Duration.ofSeconds(15))
                     .GET()
                     .build();
 
@@ -122,7 +122,7 @@ public class LiveProbeService {
 
             String level;
             if (code >= 200 && code < 400) {
-                if (latencyMs > 3000) {
+                if (latencyMs > 10000) {
                     service.setStatus("DEGRADED");
                     level = "WARN";
                 } else {
@@ -235,11 +235,11 @@ public class LiveProbeService {
             sslContext.init(null, trustAll, new java.security.SecureRandom());
             return HttpClient.newBuilder()
                     .sslContext(sslContext)
-                    .connectTimeout(Duration.ofSeconds(4))
+                    .connectTimeout(Duration.ofSeconds(8))
                     .followRedirects(HttpClient.Redirect.NORMAL)
                     .build();
         } catch (Exception e) {
-            return HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(4)).build();
+            return HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
         }
     }
 }

@@ -40,6 +40,9 @@ public class ServiceLogEntity {
     @Column(nullable = false)
     private Instant createdAt;
 
+    @Column(unique = true, length = 180)
+    private String externalId;
+
     public Long getId() { return id; }
     public Long getProjectId() { return projectId; }
     public void setProjectId(Long projectId) { this.projectId = projectId; }
@@ -61,4 +64,6 @@ public class ServiceLogEntity {
     public void setMessage(String message) { this.message = message; }
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
+    public String getExternalId() { return externalId; }
+    public void setExternalId(String externalId) { this.externalId = externalId; }
 }

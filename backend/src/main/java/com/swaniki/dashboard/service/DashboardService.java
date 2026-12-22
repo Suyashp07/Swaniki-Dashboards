@@ -129,8 +129,9 @@ public class DashboardService {
             service.setStatus(degraded ? "DEGRADED" : "HEALTHY");
 
             if (service.getProject() != null) {
+                Long projectId = service.getProject().getId();
                 logs.add(ServiceLogService.buildEntry(
-                        service.getProject().getId(),
+                        projectId,
                         service.getId(),
                         service.getName(),
                         service.getProvider(),
@@ -142,6 +143,32 @@ public class DashboardService {
                                 request.hostId(), request.ramUsedMb(), request.ramTotalMb(),
                                 request.diskUsedGb(), request.diskTotalGb(), request.cpuPercent())
                 ));
+
+                if (request.logs() != null) {
+                    for (AgentIngestRequest.AgentLogEntry entry : request.logs()) {
+                        if (entry == null || entry.message() == null || entry.message().isBlank()) continue;
+                        String src = (entry.source() == null || entry.source().isBlank())
+                                ? "EC2_APP"
+                                : entry.source().trim().toUpperCase();
+                        String lvl = normalizeAgentLevel(entry.level(), entry.message());
+                        Instant ts = parseInstantOrNow(entry.timestamp());
+                        String extId = "ec2:" + request.hostId() + ":" + src + ":"
+                                + Integer.toHexString((ts + ":" + entry.message()).hashCode());
+                        logs.add(ServiceLogService.buildEntry(
+                                projectId,
+                                service.getId(),
+                                service.getName(),
+                                service.getProvider(),
+                                src,
+                                lvl,
+                                null,
+                                null,
+                                entry.message().trim(),
+                                ts,
+                                extId
+                        ));
+                    }
+                }
             }
         }
         serviceResourceRepository.saveAll(matching);
@@ -160,6 +187,32 @@ public class DashboardService {
                 });
 
         return matching.size();
+    }
+
+    private String normalizeAgentLevel(String rawLevel, String message) {
+        if (rawLevel != null) {
+            String upper = rawLevel.trim().toUpperCase();
+            if ("ERROR".equals(upper) || "WARN".equals(upper) || "INFO".equals(upper)) {
+                return upper;
+            }
+        }
+        String lower = message.toLowerCase();
+        if (lower.contains("error") || lower.contains("exception") || lower.contains("fatal") || lower.contains("fail")) {
+            return "ERROR";
+        }
+        if (lower.contains("warn")) {
+            return "WARN";
+        }
+        return "INFO";
+    }
+
+    private Instant parseInstantOrNow(String iso) {
+        if (iso == null || iso.isBlank()) return Instant.now();
+        try {
+            return Instant.parse(iso.trim());
+        } catch (Exception e) {
+            return Instant.now();
+        }
     }
 
     private ProjectDto toProjectDto(ProjectEntity p) {

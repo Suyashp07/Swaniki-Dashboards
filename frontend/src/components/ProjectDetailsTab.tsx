@@ -46,10 +46,12 @@ export function ProjectDetailsTab({
   const [logsLoading, setLogsLoading] = useState(false);
   const [logsError, setLogsError] = useState<string | null>(null);
   const [serviceFilter, setServiceFilter] = useState<string>('ALL');
+  const [sourceFilter, setSourceFilter] = useState<string>('ALL');
   const [levelFilter, setLevelFilter] = useState<string>('ALL');
 
   useEffect(() => {
     setServiceFilter('ALL');
+    setSourceFilter('ALL');
   }, [selectedProject?.id]);
 
   const loadLogs = useCallback(async () => {
@@ -70,9 +72,20 @@ export function ProjectDetailsTab({
     loadLogs();
   }, [loadLogs, refreshToken]);
 
+  const availableSources = useMemo(() => {
+    const set = new Set<string>();
+    for (const entry of logs) {
+      if (entry.source) set.add(entry.source);
+    }
+    return Array.from(set).sort();
+  }, [logs]);
+
   const filteredLogs = useMemo(() => {
     return logs.filter((entry) => {
       if (serviceFilter !== 'ALL' && String(entry.serviceId ?? '') !== serviceFilter) {
+        return false;
+      }
+      if (sourceFilter !== 'ALL' && entry.source !== sourceFilter) {
         return false;
       }
       if (levelFilter !== 'ALL' && entry.level.toUpperCase() !== levelFilter) {
@@ -80,7 +93,7 @@ export function ProjectDetailsTab({
       }
       return true;
     });
-  }, [logs, serviceFilter, levelFilter]);
+  }, [logs, serviceFilter, sourceFilter, levelFilter]);
 
   if (!selectedProject) {
     return null;
@@ -229,6 +242,19 @@ export function ProjectDetailsTab({
               {selectedProject.services.map((s) => (
                 <option key={s.id} value={String(s.id)}>
                   {s.name}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={sourceFilter}
+              onChange={(e) => setSourceFilter(e.target.value)}
+              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-700"
+            >
+              <option value="ALL">All Types</option>
+              {availableSources.map((src) => (
+                <option key={src} value={src}>
+                  {src}
                 </option>
               ))}
             </select>

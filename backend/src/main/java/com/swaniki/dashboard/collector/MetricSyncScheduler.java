@@ -12,15 +12,18 @@ public class MetricSyncScheduler {
     private final LiveProbeService liveProbeService;
     private final AwsSshCollectorService awsSshCollectorService;
     private final RenderCollectorService renderCollectorService;
+    private final VercelCollectorService vercelCollectorService;
 
     public MetricSyncScheduler(
             LiveProbeService liveProbeService,
             AwsSshCollectorService awsSshCollectorService,
-            RenderCollectorService renderCollectorService
+            RenderCollectorService renderCollectorService,
+            VercelCollectorService vercelCollectorService
     ) {
         this.liveProbeService = liveProbeService;
         this.awsSshCollectorService = awsSshCollectorService;
         this.renderCollectorService = renderCollectorService;
+        this.vercelCollectorService = vercelCollectorService;
     }
 
     @Scheduled(fixedDelayString = "60000", initialDelayString = "5000")
@@ -28,6 +31,7 @@ public class MetricSyncScheduler {
         int probed = liveProbeService.probeAllServices();
         boolean sshOk = awsSshCollectorService.collect();
         boolean renderOk = renderCollectorService.collect();
-        log.debug("Sync complete [probed={}, awsSsh={}, render={}]", probed, sshOk, renderOk);
+        boolean vercelOk = vercelCollectorService.collect();
+        log.debug("Sync complete [probed={}, awsSsh={}, render={}, vercel={}]", probed, sshOk, renderOk, vercelOk);
     }
 }

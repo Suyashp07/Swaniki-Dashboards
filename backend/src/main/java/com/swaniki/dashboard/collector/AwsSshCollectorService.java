@@ -1,8 +1,10 @@
 package com.swaniki.dashboard.collector;
 
+import com.swaniki.dashboard.entity.ServiceLogEntity;
 import com.swaniki.dashboard.entity.ServiceResourceEntity;
 import com.swaniki.dashboard.repository.PlanQuotaRepository;
 import com.swaniki.dashboard.repository.ServiceResourceRepository;
+import com.swaniki.dashboard.service.ServiceLogService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -36,13 +38,16 @@ public class AwsSshCollectorService {
 
     private final ServiceResourceRepository serviceResourceRepository;
     private final PlanQuotaRepository planQuotaRepository;
+    private final ServiceLogService serviceLogService;
 
     public AwsSshCollectorService(
             ServiceResourceRepository serviceResourceRepository,
-            PlanQuotaRepository planQuotaRepository
+            PlanQuotaRepository planQuotaRepository,
+            ServiceLogService serviceLogService
     ) {
         this.serviceResourceRepository = serviceResourceRepository;
         this.planQuotaRepository = planQuotaRepository;
+        this.serviceLogService = serviceLogService;
     }
 
     @Transactional
@@ -105,6 +110,7 @@ public class AwsSshCollectorService {
 
             List<ServiceResourceEntity> matching = serviceResourceRepository
                     .findByHostLocationContainingIgnoreCase(host);
+            List<ServiceLogEntity> logs = new java.util.ArrayList<>();
             for (ServiceResourceEntity service : matching) {
                 service.setRamUsedMb(ramUsedMb);
                 service.setRamLimitMb(ramTotalMb);
@@ -112,8 +118,23 @@ public class AwsSshCollectorService {
                 service.setDiskLimitGb(diskTotalGb);
                 service.setTelemetrySource("AWS_SSH_KEY");
                 service.setLastSyncedAt(Instant.now());
+                if (service.getProject() != null) {
+                    logs.add(ServiceLogService.buildEntry(
+                            service.getProject().getId(),
+                            service.getId(),
+                            service.getName(),
+                            service.getProvider(),
+                            "AWS_SSH_KEY",
+                            "INFO",
+                            null,
+                            null,
+                            String.format("SSH metrics from %s: RAM %.0f/%.0f MB, Disk %.0f/%.0f GB",
+                                    host, ramUsedMb, ramTotalMb, diskUsedGb, diskTotalGb)
+                    ));
+                }
             }
             serviceResourceRepository.saveAll(matching);
+            serviceLogService.recordAll(logs);
 
             final Double finalRamUsed = ramUsedMb;
             final Double finalRamTotal = ramTotalMb;

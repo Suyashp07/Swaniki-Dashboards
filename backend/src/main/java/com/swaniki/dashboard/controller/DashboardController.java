@@ -3,13 +3,16 @@ package com.swaniki.dashboard.controller;
 import com.swaniki.dashboard.collector.LiveProbeService;
 import com.swaniki.dashboard.dto.AgentIngestRequest;
 import com.swaniki.dashboard.dto.OverviewResponse;
+import com.swaniki.dashboard.dto.ServiceLogDto;
 import com.swaniki.dashboard.service.DashboardService;
+import com.swaniki.dashboard.service.ServiceLogService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -20,6 +23,7 @@ public class DashboardController {
     private final LiveProbeService liveProbeService;
     private final com.swaniki.dashboard.collector.AwsSshCollectorService awsSshCollectorService;
     private final com.swaniki.dashboard.collector.RenderCollectorService renderCollectorService;
+    private final ServiceLogService serviceLogService;
 
     @Value("${swaniki.agent.api-key:dev-agent-key}")
     private String expectedAgentKey;
@@ -37,12 +41,14 @@ public class DashboardController {
             DashboardService dashboardService,
             LiveProbeService liveProbeService,
             com.swaniki.dashboard.collector.AwsSshCollectorService awsSshCollectorService,
-            com.swaniki.dashboard.collector.RenderCollectorService renderCollectorService
+            com.swaniki.dashboard.collector.RenderCollectorService renderCollectorService,
+            ServiceLogService serviceLogService
     ) {
         this.dashboardService = dashboardService;
         this.liveProbeService = liveProbeService;
         this.awsSshCollectorService = awsSshCollectorService;
         this.renderCollectorService = renderCollectorService;
+        this.serviceLogService = serviceLogService;
     }
 
     @GetMapping("/overview")
@@ -67,6 +73,21 @@ public class DashboardController {
                 "render", Map.of("connected", renderConnected, "mode", renderConnected ? "Render API" : "Live Probe (Needs RENDER_API_KEY)"),
                 "vercel", Map.of("connected", vercelConnected, "mode", vercelConnected ? "Vercel API" : "Live Probe (Needs VERCEL_TOKEN)")
         );
+    }
+
+    @GetMapping("/projects/{projectId}/logs")
+    public List<ServiceLogDto> getProjectLogs(
+            @PathVariable Long projectId,
+            @RequestParam(required = false) Long serviceId,
+            @RequestParam(required = false) String level,
+            @RequestParam(defaultValue = "100") int limit
+    ) {
+        return serviceLogService.getProjectLogs(projectId, serviceId, level, limit);
+    }
+
+    @GetMapping("/logs")
+    public List<ServiceLogDto> getRecentLogs(@RequestParam(defaultValue = "100") int limit) {
+        return serviceLogService.getRecentLogs(limit);
     }
 
     @PostMapping("/agent/ingest")

@@ -3,6 +3,7 @@ package com.swaniki.dashboard.service;
 import com.swaniki.dashboard.dto.*;
 import com.swaniki.dashboard.entity.PlanQuotaEntity;
 import com.swaniki.dashboard.entity.ProjectEntity;
+import com.swaniki.dashboard.entity.ServiceLogEntity;
 import com.swaniki.dashboard.entity.ServiceResourceEntity;
 import com.swaniki.dashboard.repository.PlanQuotaRepository;
 import com.swaniki.dashboard.repository.ProjectRepository;
@@ -21,15 +22,18 @@ public class DashboardService {
     private final ProjectRepository projectRepository;
     private final ServiceResourceRepository serviceResourceRepository;
     private final PlanQuotaRepository planQuotaRepository;
+    private final ServiceLogService serviceLogService;
 
     public DashboardService(
             ProjectRepository projectRepository,
             ServiceResourceRepository serviceResourceRepository,
-            PlanQuotaRepository planQuotaRepository
+            PlanQuotaRepository planQuotaRepository,
+            ServiceLogService serviceLogService
     ) {
         this.projectRepository = projectRepository;
         this.serviceResourceRepository = serviceResourceRepository;
         this.planQuotaRepository = planQuotaRepository;
+        this.serviceLogService = serviceLogService;
     }
 
     @Transactional(readOnly = true)
@@ -103,6 +107,7 @@ public class DashboardService {
         List<ServiceResourceEntity> matching = serviceResourceRepository
                 .findByHostLocationContainingIgnoreCase(request.hostId());
 
+        List<ServiceLogEntity> logs = new ArrayList<>();
         for (ServiceResourceEntity service : matching) {
             service.setRamUsedMb(request.ramUsedMb());
             if (request.ramTotalMb() > 0) {
@@ -120,9 +125,27 @@ public class DashboardService {
                     ? service.getRamUsedMb() / service.getRamLimitMb() : 0;
             double diskPct = (service.getDiskLimitGb() != null && service.getDiskLimitGb() > 0)
                     ? service.getDiskUsedGb() / service.getDiskLimitGb() : 0;
-            service.setStatus((ramPct >= 0.80 || diskPct >= 0.80) ? "DEGRADED" : "HEALTHY");
+            boolean degraded = ramPct >= 0.80 || diskPct >= 0.80;
+            service.setStatus(degraded ? "DEGRADED" : "HEALTHY");
+
+            if (service.getProject() != null) {
+                logs.add(ServiceLogService.buildEntry(
+                        service.getProject().getId(),
+                        service.getId(),
+                        service.getName(),
+                        service.getProvider(),
+                        "EC2_AGENT",
+                        degraded ? "WARN" : "INFO",
+                        null,
+                        null,
+                        String.format("EC2 agent (%s): RAM %.0f/%.0f MB, Disk %.1f/%.1f GB, CPU %.2f%%",
+                                request.hostId(), request.ramUsedMb(), request.ramTotalMb(),
+                                request.diskUsedGb(), request.diskTotalGb(), request.cpuPercent())
+                ));
+            }
         }
         serviceResourceRepository.saveAll(matching);
+        serviceLogService.recordAll(logs);
 
         // Also update AWS PlanQuota with real EC2 agent data
         planQuotaRepository.findAll().stream()
@@ -140,15 +163,30 @@ public class DashboardService {
     }
 
     private ProjectDto toProjectDto(ProjectEntity p) {
+        List<ServiceResourceEntity> services = p.getServices();
         return new ProjectDto(
                 p.getId(),
                 p.getSlug(),
                 p.getName(),
                 p.getDescription(),
                 p.getEnvironment(),
-                p.getStatus(),
-                p.getServices().stream().map(this::toServiceDto).toList()
+                computeProjectStatus(services),
+                services.stream().map(this::toServiceDto).toList()
         );
+    }
+
+    private String computeProjectStatus(List<ServiceResourceEntity> services) {
+        if (services == null || services.isEmpty()) {
+            return "UNKNOWN";
+        }
+        long downCount = services.stream().filter(s -> "DOWN".equalsIgnoreCase(s.getStatus())).count();
+        long degradedCount = services.stream().filter(s -> "DEGRADED".equalsIgnoreCase(s.getStatus())).count();
+        long healthyCount = services.stream().filter(s -> "HEALTHY".equalsIgnoreCase(s.getStatus())).count();
+
+        if (downCount == services.size()) return "DOWN";
+        if (downCount > 0 || degradedCount > 0) return "DEGRADED";
+        if (healthyCount > 0) return "HEALTHY";
+        return "UNKNOWN";
     }
 
     private ServiceResourceDto toServiceDto(ServiceResourceEntity s) {

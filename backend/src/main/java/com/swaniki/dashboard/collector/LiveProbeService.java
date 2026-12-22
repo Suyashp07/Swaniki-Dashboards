@@ -1,8 +1,10 @@
 package com.swaniki.dashboard.collector;
 
+import com.swaniki.dashboard.entity.ServiceLogEntity;
 import com.swaniki.dashboard.entity.ServiceResourceEntity;
 import com.swaniki.dashboard.repository.PlanQuotaRepository;
 import com.swaniki.dashboard.repository.ServiceResourceRepository;
+import com.swaniki.dashboard.service.ServiceLogService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -33,15 +35,18 @@ public class LiveProbeService {
 
     private final ServiceResourceRepository serviceResourceRepository;
     private final PlanQuotaRepository planQuotaRepository;
+    private final ServiceLogService serviceLogService;
     private final HttpClient httpClient;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public LiveProbeService(
             ServiceResourceRepository serviceResourceRepository,
-            PlanQuotaRepository planQuotaRepository
+            PlanQuotaRepository planQuotaRepository,
+            ServiceLogService serviceLogService
     ) {
         this.serviceResourceRepository = serviceResourceRepository;
         this.planQuotaRepository = planQuotaRepository;
+        this.serviceLogService = serviceLogService;
         this.httpClient = buildHttpClient();
     }
 
@@ -52,12 +57,47 @@ public class LiveProbeService {
                 .filter(s -> s.getEndpointUrl() != null && !s.getEndpointUrl().isBlank())
                 .toList();
 
-        List<CompletableFuture<Void>> futures = probeTargets.stream()
-                .map(service -> CompletableFuture.runAsync(() -> probeSingle(service)))
+        java.util.Map<Long, Long> serviceProjectIds = new java.util.HashMap<>();
+        for (ServiceResourceEntity s : services) {
+            if (s.getId() != null && s.getProject() != null) {
+                serviceProjectIds.put(s.getId(), s.getProject().getId());
+            }
+        }
+
+        List<CompletableFuture<ServiceLogEntity>> futures = probeTargets.stream()
+                .map(service -> CompletableFuture.supplyAsync(() ->
+                        probeSingle(service, serviceProjectIds.get(service.getId()))))
                 .toList();
 
-        CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
+        List<ServiceLogEntity> logs = new ArrayList<>();
+        for (CompletableFuture<ServiceLogEntity> future : futures) {
+            ServiceLogEntity entry = future.join();
+            if (entry != null) {
+                logs.add(entry);
+            }
+        }
+
+        for (ServiceResourceEntity s : services) {
+            if (s.getEndpointUrl() == null || s.getEndpointUrl().isBlank()) {
+                Long projectId = serviceProjectIds.get(s.getId());
+                if (projectId != null) {
+                    logs.add(ServiceLogService.buildEntry(
+                            projectId,
+                            s.getId(),
+                            s.getName(),
+                            s.getProvider(),
+                            "LIVE_PROBE",
+                            "WARN",
+                            null,
+                            null,
+                            "No endpoint URL configured; HTTP probe skipped (awaiting provider API or URL)"
+                    ));
+                }
+            }
+        }
+
         serviceResourceRepository.saveAll(probeTargets);
+        serviceLogService.recordAll(logs);
 
         // Aggregate any live Render RAM reported by /health endpoints into Render PlanQuota
         double renderRamUsed = services.stream()
@@ -76,7 +116,7 @@ public class LiveProbeService {
         return probeTargets.size();
     }
 
-    private void probeSingle(ServiceResourceEntity service) {
+    private ServiceLogEntity probeSingle(ServiceResourceEntity service, Long projectId) {
         long startNanos = System.nanoTime();
         try {
             HttpRequest request = HttpRequest.newBuilder()
@@ -99,11 +139,37 @@ public class LiveProbeService {
                 service.setTelemetrySource("LIVE_PROBE");
             }
 
+            String level;
             if (code >= 200 && code < 400) {
-                service.setStatus(latencyMs > 3000 ? "DEGRADED" : "HEALTHY");
+                if (latencyMs > 3000) {
+                    service.setStatus("DEGRADED");
+                    level = "WARN";
+                } else {
+                    service.setStatus("HEALTHY");
+                    level = "INFO";
+                }
             } else {
                 service.setStatus("DEGRADED");
+                level = "WARN";
             }
+
+            if (projectId == null) return null;
+            String detail = service.getLiveDetail() != null ? " — " + service.getLiveDetail() : "";
+            String ramInfo = service.getRamUsedMb() != null
+                    ? String.format(" (RAM %.0f MB)", service.getRamUsedMb())
+                    : "";
+            return ServiceLogService.buildEntry(
+                    projectId,
+                    service.getId(),
+                    service.getName(),
+                    service.getProvider(),
+                    "LIVE_PROBE",
+                    level,
+                    code,
+                    latencyMs,
+                    String.format("GET %s -> HTTP %d in %dms%s%s",
+                            service.getEndpointUrl(), code, latencyMs, detail, ramInfo)
+            );
         } catch (Exception ex) {
             long latencyMs = Math.max(1, (System.nanoTime() - startNanos) / 1_000_000);
             log.debug("Probe failed for {} ({}): {}", service.getName(), service.getEndpointUrl(), ex.getMessage());
@@ -112,6 +178,21 @@ public class LiveProbeService {
             service.setLastSyncedAt(Instant.now());
             service.setLiveDetail("Unreachable");
             service.setStatus("DOWN");
+
+            if (projectId == null) return null;
+            String errMsg = ex.getMessage() != null ? ex.getMessage() : ex.getClass().getSimpleName();
+            return ServiceLogService.buildEntry(
+                    projectId,
+                    service.getId(),
+                    service.getName(),
+                    service.getProvider(),
+                    "LIVE_PROBE",
+                    "ERROR",
+                    0,
+                    latencyMs,
+                    String.format("GET %s failed after %dms: %s",
+                            service.getEndpointUrl(), latencyMs, errMsg)
+            );
         }
     }
 

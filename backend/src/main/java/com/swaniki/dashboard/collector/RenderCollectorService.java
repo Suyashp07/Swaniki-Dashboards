@@ -1,10 +1,12 @@
 package com.swaniki.dashboard.collector;
 
 import com.swaniki.dashboard.entity.ProjectEntity;
+import com.swaniki.dashboard.entity.ServiceLogEntity;
 import com.swaniki.dashboard.entity.ServiceResourceEntity;
 import com.swaniki.dashboard.repository.PlanQuotaRepository;
 import com.swaniki.dashboard.repository.ProjectRepository;
 import com.swaniki.dashboard.repository.ServiceResourceRepository;
+import com.swaniki.dashboard.service.ServiceLogService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -32,6 +34,7 @@ public class RenderCollectorService {
     private final ProjectRepository projectRepository;
     private final ServiceResourceRepository serviceResourceRepository;
     private final PlanQuotaRepository planQuotaRepository;
+    private final ServiceLogService serviceLogService;
     private final HttpClient httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(6))
             .build();
@@ -40,11 +43,13 @@ public class RenderCollectorService {
     public RenderCollectorService(
             ProjectRepository projectRepository,
             ServiceResourceRepository serviceResourceRepository,
-            PlanQuotaRepository planQuotaRepository
+            PlanQuotaRepository planQuotaRepository,
+            ServiceLogService serviceLogService
     ) {
         this.projectRepository = projectRepository;
         this.serviceResourceRepository = serviceResourceRepository;
         this.planQuotaRepository = planQuotaRepository;
+        this.serviceLogService = serviceLogService;
     }
 
     @Transactional
@@ -74,6 +79,7 @@ public class RenderCollectorService {
             }
 
             List<ServiceResourceEntity> allServices = serviceResourceRepository.findAll();
+            List<ServiceLogEntity> logs = new java.util.ArrayList<>();
             int synced = 0;
 
             for (JsonNode item : root) {
@@ -133,10 +139,28 @@ public class RenderCollectorService {
                     target.setLiveDetail("Suspended on Render");
                 }
                 target.setLastSyncedAt(Instant.now());
+                if (target.getProject() != null) {
+                    boolean isSuspended = "suspended".equalsIgnoreCase(suspended);
+                    logs.add(ServiceLogService.buildEntry(
+                            target.getProject().getId(),
+                            target.getId(),
+                            target.getName(),
+                            "Render",
+                            "RENDER_API",
+                            isSuspended ? "ERROR" : "INFO",
+                            null,
+                            null,
+                            String.format("Render API synced (%s, region=%s, state=%s)",
+                                    target.getPlanName(),
+                                    region.isBlank() ? "unknown" : region,
+                                    suspended)
+                    ));
+                }
                 synced++;
             }
 
             serviceResourceRepository.saveAll(allServices);
+            serviceLogService.recordAll(logs);
             planQuotaRepository.findAll().stream()
                     .filter(q -> "Render".equalsIgnoreCase(q.getProvider()))
                     .forEach(q -> {

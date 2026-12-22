@@ -74,3 +74,17 @@ export interface ProviderStatus {
   render: { connected: boolean; mode: string };
   vercel: { connected: boolean; mode: string };
 }
+
+export interface ServiceLog {
+  id: number;
+  projectId: number;
+  serviceId: number | null;
+  serviceName: string;
+  provider: string;
+  source: string;
+  level: 'INFO' | 'WARN' | 'ERROR' | string;
+  httpStatus: number | null;
+  latencyMs: number | null;
+  message: string;
+  createdAt: string;
+}

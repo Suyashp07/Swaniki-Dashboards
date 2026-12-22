@@ -1,6 +1,7 @@
 package com.swaniki.dashboard.config;
 
 import com.swaniki.dashboard.collector.AwsSshCollectorService;
+import com.swaniki.dashboard.collector.CloudflareCollectorService;
 import com.swaniki.dashboard.collector.LiveProbeService;
 import com.swaniki.dashboard.collector.RenderCollectorService;
 import com.swaniki.dashboard.collector.VercelCollectorService;
@@ -28,6 +29,7 @@ public class DataSeeder implements CommandLineRunner {
     private final AwsSshCollectorService awsSshCollectorService;
     private final RenderCollectorService renderCollectorService;
     private final VercelCollectorService vercelCollectorService;
+    private final CloudflareCollectorService cloudflareCollectorService;
 
     public DataSeeder(
             ProjectRepository projectRepository,
@@ -36,7 +38,8 @@ public class DataSeeder implements CommandLineRunner {
             LiveProbeService liveProbeService,
             AwsSshCollectorService awsSshCollectorService,
             RenderCollectorService renderCollectorService,
-            VercelCollectorService vercelCollectorService
+            VercelCollectorService vercelCollectorService,
+            CloudflareCollectorService cloudflareCollectorService
     ) {
         this.projectRepository = projectRepository;
         this.serviceResourceRepository = serviceResourceRepository;
@@ -45,6 +48,7 @@ public class DataSeeder implements CommandLineRunner {
         this.awsSshCollectorService = awsSshCollectorService;
         this.renderCollectorService = renderCollectorService;
         this.vercelCollectorService = vercelCollectorService;
+        this.cloudflareCollectorService = cloudflareCollectorService;
     }
 
     @PostConstruct
@@ -63,6 +67,7 @@ public class DataSeeder implements CommandLineRunner {
             awsSshCollectorService.collect();
             renderCollectorService.collect();
             vercelCollectorService.collect();
+            cloudflareCollectorService.collect();
         });
     }
 

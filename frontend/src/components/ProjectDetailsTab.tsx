@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { fetchProjectLogs } from '../api/dashboardApi';
 import type { Project, ServiceLog } from '../types/dashboard';
+import { CloudflareAnalyticsCard } from './CloudflareAnalyticsCard';
 import { LatencySparkline } from './LatencySparkline';
 import { MetricBar } from './MetricBar';
 
@@ -227,6 +228,26 @@ export function ProjectDetailsTab({
           ))}
         </div>
       </div>
+
+      {/* Cloudflare Domain & Visitor Analytics */}
+      {(selectedProject.domainAnalytics ?? []).length > 0 ? (
+        selectedProject.domainAnalytics!.map((analytics) => (
+          <CloudflareAnalyticsCard key={analytics.domain} analytics={analytics} />
+        ))
+      ) : (
+        selectedProject.services.some((s) =>
+          s.hostLocation.toLowerCase().includes('cloudflare')
+        ) && (
+          <div className="rounded-xl border border-slate-200 bg-white p-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+            <span className="font-medium text-slate-800">
+              Cloudflare Edge & Visitor Analytics
+            </span>
+            <span className="text-slate-500">
+              Awaiting <code className="rounded bg-slate-100 px-1.5 py-0.5">CLOUDFLARE_API_TOKEN</code> on backend to pull visitors, page views, cache ratio & threats.
+            </span>
+          </div>
+        )
+      )}
 
       {/* Project Logs */}
       <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">

@@ -24,6 +24,49 @@ export interface ServiceResource {
   lastSyncedAt: string | null;
 }
 
+export interface DomainDailyPoint {
+  date: string;
+  visitors: number;
+  pageViews: number;
+  requests: number;
+  cachedRequests: number;
+  bytes: number;
+  threats: number;
+}
+
+export interface DomainCountryTraffic {
+  country: string;
+  requests: number;
+  bytes: number;
+  threats: number;
+}
+
+export interface DomainAnalytics {
+  domain: string;
+  zoneId: string;
+  planName: string;
+  zoneStatus: string;
+  sslMode: string;
+  visitorsToday: number;
+  visitors7d: number;
+  pageViewsToday: number;
+  pageViews7d: number;
+  requestsToday: number;
+  requests7d: number;
+  cachedRequests7d: number;
+  cacheHitRatePercent: number;
+  bandwidthBytes7d: number;
+  cachedBytes7d: number;
+  threats7d: number;
+  status2xx7d: number;
+  status3xx7d: number;
+  status4xx7d: number;
+  status5xx7d: number;
+  dailyPoints: DomainDailyPoint[];
+  topCountries: DomainCountryTraffic[];
+  lastSyncedAt: string | null;
+}
+
 export interface Project {
   id: number;
   slug: string;
@@ -32,6 +75,7 @@ export interface Project {
   environment: string;
   status: string;
   services: ServiceResource[];
+  domainAnalytics?: DomainAnalytics[];
 }
 
 export interface PlanQuota {
@@ -73,6 +117,7 @@ export interface ProviderStatus {
   aws: { connected: boolean; mode: string };
   render: { connected: boolean; mode: string };
   vercel: { connected: boolean; mode: string };
+  cloudflare?: { connected: boolean; mode: string };
 }
 
 export interface ServiceLog {

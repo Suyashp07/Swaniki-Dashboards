@@ -9,5 +9,6 @@ public record ProjectDto(
         String description,
         String environment,
         String status,
-        List<ServiceResourceDto> services
+        List<ServiceResourceDto> services,
+        List<DomainAnalyticsDto> domainAnalytics
 ) {}

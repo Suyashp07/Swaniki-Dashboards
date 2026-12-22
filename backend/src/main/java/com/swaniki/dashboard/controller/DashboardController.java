@@ -24,6 +24,7 @@ public class DashboardController {
     private final com.swaniki.dashboard.collector.AwsSshCollectorService awsSshCollectorService;
     private final com.swaniki.dashboard.collector.RenderCollectorService renderCollectorService;
     private final com.swaniki.dashboard.collector.VercelCollectorService vercelCollectorService;
+    private final com.swaniki.dashboard.collector.CloudflareCollectorService cloudflareCollectorService;
     private final ServiceLogService serviceLogService;
 
     @Value("${swaniki.agent.api-key:dev-agent-key}")
@@ -38,12 +39,16 @@ public class DashboardController {
     @Value("${swaniki.providers.vercel.token:}")
     private String vercelToken;
 
+    @Value("${swaniki.providers.cloudflare.api-token:}")
+    private String cloudflareToken;
+
     public DashboardController(
             DashboardService dashboardService,
             LiveProbeService liveProbeService,
             com.swaniki.dashboard.collector.AwsSshCollectorService awsSshCollectorService,
             com.swaniki.dashboard.collector.RenderCollectorService renderCollectorService,
             com.swaniki.dashboard.collector.VercelCollectorService vercelCollectorService,
+            com.swaniki.dashboard.collector.CloudflareCollectorService cloudflareCollectorService,
             ServiceLogService serviceLogService
     ) {
         this.dashboardService = dashboardService;
@@ -51,6 +56,7 @@ public class DashboardController {
         this.awsSshCollectorService = awsSshCollectorService;
         this.renderCollectorService = renderCollectorService;
         this.vercelCollectorService = vercelCollectorService;
+        this.cloudflareCollectorService = cloudflareCollectorService;
         this.serviceLogService = serviceLogService;
     }
 
@@ -70,6 +76,7 @@ public class DashboardController {
         awsSshCollectorService.collect();
         renderCollectorService.collect();
         vercelCollectorService.collect();
+        cloudflareCollectorService.collect();
         return dashboardService.getOverview();
     }
 
@@ -77,10 +84,12 @@ public class DashboardController {
     public Map<String, Object> getProviderStatus() {
         boolean renderConnected = renderApiKey != null && !renderApiKey.isBlank();
         boolean vercelConnected = vercelToken != null && !vercelToken.isBlank();
+        boolean cloudflareConnected = cloudflareToken != null && !cloudflareToken.isBlank();
         return Map.of(
                 "aws", Map.of("connected", awsEnabled, "mode", awsEnabled ? "CloudWatch API" : "Live Probe + EC2 Agent"),
                 "render", Map.of("connected", renderConnected, "mode", renderConnected ? "Render API" : "Live Probe (Needs RENDER_API_KEY)"),
-                "vercel", Map.of("connected", vercelConnected, "mode", vercelConnected ? "Vercel API" : "Live Probe (Needs VERCEL_TOKEN)")
+                "vercel", Map.of("connected", vercelConnected, "mode", vercelConnected ? "Vercel API" : "Live Probe (Needs VERCEL_TOKEN)"),
+                "cloudflare", Map.of("connected", cloudflareConnected, "mode", cloudflareConnected ? "Cloudflare GraphQL Analytics" : "Needs CLOUDFLARE_API_TOKEN")
         );
     }
 

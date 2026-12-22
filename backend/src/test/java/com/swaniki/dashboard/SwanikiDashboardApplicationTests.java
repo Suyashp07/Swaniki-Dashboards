@@ -4,7 +4,9 @@ import com.swaniki.dashboard.controller.DashboardController;
 import com.swaniki.dashboard.dto.AgentIngestRequest;
 import com.swaniki.dashboard.dto.OverviewResponse;
 import com.swaniki.dashboard.dto.ServiceLogDto;
+import com.swaniki.dashboard.entity.DomainAnalyticsEntity;
 import com.swaniki.dashboard.entity.ServiceLogEntity;
+import com.swaniki.dashboard.repository.DomainAnalyticsRepository;
 import com.swaniki.dashboard.service.DashboardService;
 import com.swaniki.dashboard.service.ServiceLogService;
 import org.junit.jupiter.api.Test;
@@ -27,6 +29,9 @@ class SwanikiDashboardApplicationTests {
 
 	@Autowired
 	private ServiceLogService serviceLogService;
+
+	@Autowired
+	private DomainAnalyticsRepository domainAnalyticsRepository;
 
 	@Test
 	void contextLoads() {
@@ -98,5 +103,46 @@ class SwanikiDashboardApplicationTests {
 
 		List<ServiceLogDto> logs = dashboardController.getProjectLogs(attendanceProjectId, awsServiceId, "ERROR", 50);
 		assertTrue(logs.stream().anyMatch(l -> "EC2_APP".equals(l.source()) && l.message().contains("Sample DB connection retry")));
+	}
+
+	@Test
+	void cloudflareDomainAnalyticsAreMappedToProjectOverview() {
+		OverviewResponse overview = dashboardController.getOverview();
+		Long attendanceProjectId = overview.projects().get(0).id();
+
+		DomainAnalyticsEntity da = new DomainAnalyticsEntity();
+		da.setProjectId(attendanceProjectId);
+		da.setDomain("swaniki.com");
+		da.setZoneId("zone-123");
+		da.setPlanName("Free Website");
+		da.setZoneStatus("active");
+		da.setSslMode("full");
+		da.setVisitorsToday(42);
+		da.setVisitors7d(280);
+		da.setPageViewsToday(110);
+		da.setPageViews7d(740);
+		da.setRequestsToday(500);
+		da.setRequests7d(3200);
+		da.setCachedRequests7d(2400);
+		da.setBandwidthBytes7d(104857600L);
+		da.setCachedBytes7d(83886080L);
+		da.setThreats7d(3);
+		da.setStatus2xx7d(3100);
+		da.setStatus3xx7d(50);
+		da.setStatus4xx7d(48);
+		da.setStatus5xx7d(2);
+		da.setDailyPointsJson("[{\"date\":\"2026-12-22\",\"visitors\":42,\"pageViews\":110,\"requests\":500,\"cachedRequests\":380,\"bytes\":10485760,\"threats\":0}]");
+		da.setTopCountriesJson("[{\"country\":\"IN\",\"requests\":2900,\"bytes\":95000000,\"threats\":1}]");
+		da.setLastSyncedAt(Instant.now());
+		domainAnalyticsRepository.save(da);
+
+		OverviewResponse updated = dashboardController.getOverview();
+		var analyticsList = updated.projects().get(0).domainAnalytics();
+		assertEquals(1, analyticsList.size());
+		assertEquals("swaniki.com", analyticsList.get(0).domain());
+		assertEquals(280, analyticsList.get(0).visitors7d());
+		assertEquals(75.0, analyticsList.get(0).cacheHitRatePercent());
+		assertEquals(1, analyticsList.get(0).dailyPoints().size());
+		assertEquals("IN", analyticsList.get(0).topCountries().get(0).country());
 	}
 }

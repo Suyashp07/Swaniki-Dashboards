@@ -1,15 +1,19 @@
 package com.swaniki.dashboard.service;
 
 import com.swaniki.dashboard.dto.*;
+import com.swaniki.dashboard.entity.DomainAnalyticsEntity;
 import com.swaniki.dashboard.entity.PlanQuotaEntity;
 import com.swaniki.dashboard.entity.ProjectEntity;
 import com.swaniki.dashboard.entity.ServiceLogEntity;
 import com.swaniki.dashboard.entity.ServiceResourceEntity;
+import com.swaniki.dashboard.repository.DomainAnalyticsRepository;
 import com.swaniki.dashboard.repository.PlanQuotaRepository;
 import com.swaniki.dashboard.repository.ProjectRepository;
 import com.swaniki.dashboard.repository.ServiceResourceRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -22,17 +26,21 @@ public class DashboardService {
     private final ProjectRepository projectRepository;
     private final ServiceResourceRepository serviceResourceRepository;
     private final PlanQuotaRepository planQuotaRepository;
+    private final DomainAnalyticsRepository domainAnalyticsRepository;
     private final ServiceLogService serviceLogService;
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     public DashboardService(
             ProjectRepository projectRepository,
             ServiceResourceRepository serviceResourceRepository,
             PlanQuotaRepository planQuotaRepository,
+            DomainAnalyticsRepository domainAnalyticsRepository,
             ServiceLogService serviceLogService
     ) {
         this.projectRepository = projectRepository;
         this.serviceResourceRepository = serviceResourceRepository;
         this.planQuotaRepository = planQuotaRepository;
+        this.domainAnalyticsRepository = domainAnalyticsRepository;
         this.serviceLogService = serviceLogService;
     }
 
@@ -217,6 +225,9 @@ public class DashboardService {
 
     private ProjectDto toProjectDto(ProjectEntity p) {
         List<ServiceResourceEntity> services = p.getServices();
+        List<DomainAnalyticsDto> analytics = domainAnalyticsRepository.findByProjectId(p.getId()).stream()
+                .map(this::toDomainAnalyticsDto)
+                .toList();
         return new ProjectDto(
                 p.getId(),
                 p.getSlug(),
@@ -224,7 +235,53 @@ public class DashboardService {
                 p.getDescription(),
                 p.getEnvironment(),
                 computeProjectStatus(services),
-                services.stream().map(this::toServiceDto).toList()
+                services.stream().map(this::toServiceDto).toList(),
+                analytics
+        );
+    }
+
+    private DomainAnalyticsDto toDomainAnalyticsDto(DomainAnalyticsEntity e) {
+        List<DomainAnalyticsDto.DailyPoint> daily = List.of();
+        List<DomainAnalyticsDto.CountryTraffic> countries = List.of();
+        try {
+            if (e.getDailyPointsJson() != null && !e.getDailyPointsJson().isBlank()) {
+                daily = objectMapper.readValue(e.getDailyPointsJson(), new TypeReference<>() {});
+            }
+        } catch (Exception ignored) {}
+        try {
+            if (e.getTopCountriesJson() != null && !e.getTopCountriesJson().isBlank()) {
+                countries = objectMapper.readValue(e.getTopCountriesJson(), new TypeReference<>() {});
+            }
+        } catch (Exception ignored) {}
+
+        double cachePct = e.getRequests7d() > 0
+                ? Math.round((e.getCachedRequests7d() * 1000.0 / e.getRequests7d())) / 10.0
+                : 0.0;
+
+        return new DomainAnalyticsDto(
+                e.getDomain(),
+                e.getZoneId(),
+                e.getPlanName(),
+                e.getZoneStatus(),
+                e.getSslMode(),
+                e.getVisitorsToday(),
+                e.getVisitors7d(),
+                e.getPageViewsToday(),
+                e.getPageViews7d(),
+                e.getRequestsToday(),
+                e.getRequests7d(),
+                e.getCachedRequests7d(),
+                cachePct,
+                e.getBandwidthBytes7d(),
+                e.getCachedBytes7d(),
+                e.getThreats7d(),
+                e.getStatus2xx7d(),
+                e.getStatus3xx7d(),
+                e.getStatus4xx7d(),
+                e.getStatus5xx7d(),
+                daily,
+                countries,
+                e.getLastSyncedAt()
         );
     }
 

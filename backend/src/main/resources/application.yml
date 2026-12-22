@@ -32,6 +32,9 @@ swaniki:
     vercel:
       enabled: ${VERCEL_COLLECTOR_ENABLED:false}
       token: ${VERCEL_TOKEN:}
+    cloudflare:
+      api-token: ${CLOUDFLARE_API_TOKEN:}
+      zone-id: ${CLOUDFLARE_ZONE_ID:}
 
 management:
   endpoints:

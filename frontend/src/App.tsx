@@ -82,6 +82,7 @@ export function App() {
                   label="Services Healthy"
                   used={overview.healthyServices}
                   limit={overview.totalServices}
+                  variant="health"
                 />
                 <RadialGauge
                   label="RAM Used"

@@ -68,7 +68,7 @@ export function ProjectsVisualTab({ projects, onSelectProject }: ProjectsVisualT
             </div>
 
             <div className="grid grid-cols-2 md:grid-cols-4 gap-6 place-items-center">
-              <RadialGauge label="Services Healthy" used={healthy} limit={total} />
+              <RadialGauge label="Services Healthy" used={healthy} limit={total} variant="health" />
               <RadialGauge label="RAM Used" used={ram.used} limit={ram.limit} />
               <RadialGauge label="Disk Used" used={disk.used} limit={disk.limit} />
               <RadialGauge label="Bandwidth Used" used={bandwidth.used} limit={bandwidth.limit} />

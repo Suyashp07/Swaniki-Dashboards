@@ -5,19 +5,32 @@ interface RadialGaugeProps {
   used: number | null;
   limit: number | null;
   size?: number;
+  variant?: 'usage' | 'health';
 }
 
-export function RadialGauge({ label, used, limit, size = 104 }: RadialGaugeProps) {
+export function RadialGauge({
+  label,
+  used,
+  limit,
+  size = 104,
+  variant = 'usage',
+}: RadialGaugeProps) {
   const hasData = used !== null && limit !== null && limit > 0;
   const pct = hasData ? Math.min(100, Math.round((used / limit) * 100)) : 0;
 
   const strokeColor = !hasData
     ? '#cbd5e1'
-    : pct >= 85
-      ? '#dc2626'
-      : pct >= 70
-        ? '#d97706'
-        : '#0f172a';
+    : variant === 'health'
+      ? pct === 100
+        ? '#10b981'
+        : pct >= 50
+          ? '#d97706'
+          : '#dc2626'
+      : pct >= 85
+        ? '#dc2626'
+        : pct >= 70
+          ? '#d97706'
+          : '#0f172a';
 
   const data = [{ name: label, value: hasData ? pct : 0 }];
 

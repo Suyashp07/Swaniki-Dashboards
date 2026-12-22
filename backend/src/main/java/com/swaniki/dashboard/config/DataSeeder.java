@@ -8,6 +8,7 @@ import com.swaniki.dashboard.entity.ProjectEntity;
 import com.swaniki.dashboard.entity.ServiceResourceEntity;
 import com.swaniki.dashboard.repository.PlanQuotaRepository;
 import com.swaniki.dashboard.repository.ProjectRepository;
+import com.swaniki.dashboard.repository.ServiceResourceRepository;
 import jakarta.annotation.PostConstruct;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
@@ -20,6 +21,7 @@ import java.util.concurrent.CompletableFuture;
 public class DataSeeder implements CommandLineRunner {
 
     private final ProjectRepository projectRepository;
+    private final ServiceResourceRepository serviceResourceRepository;
     private final PlanQuotaRepository planQuotaRepository;
     private final LiveProbeService liveProbeService;
     private final AwsSshCollectorService awsSshCollectorService;
@@ -27,12 +29,14 @@ public class DataSeeder implements CommandLineRunner {
 
     public DataSeeder(
             ProjectRepository projectRepository,
+            ServiceResourceRepository serviceResourceRepository,
             PlanQuotaRepository planQuotaRepository,
             LiveProbeService liveProbeService,
             AwsSshCollectorService awsSshCollectorService,
             RenderCollectorService renderCollectorService
     ) {
         this.projectRepository = projectRepository;
+        this.serviceResourceRepository = serviceResourceRepository;
         this.planQuotaRepository = planQuotaRepository;
         this.liveProbeService = liveProbeService;
         this.awsSshCollectorService = awsSshCollectorService;
@@ -44,22 +48,28 @@ public class DataSeeder implements CommandLineRunner {
     public void seedBeforeServerStarts() {
         if (projectRepository.count() == 0) {
             seedRealRegistry();
-            return;
         }
-        projectRepository.findAll().forEach(project ->
-                project.getServices().stream()
-                        .filter(s -> "https://yash-honda-enquiry-crm.onrender.com/api/health".equals(s.getEndpointUrl()))
-                        .forEach(s -> s.setEndpointUrl("https://yash-honda-enquiry-crm-cdic.onrender.com/api/health"))
-        );
     }
 
     @Override
     public void run(String... args) {
+        migrateLegacyEndpoints();
         CompletableFuture.runAsync(() -> {
             liveProbeService.probeAllServices();
             awsSshCollectorService.collect();
             renderCollectorService.collect();
         });
+    }
+
+    private void migrateLegacyEndpoints() {
+        List<ServiceResourceEntity> toUpdate = serviceResourceRepository.findAll().stream()
+                .filter(s -> s.getEndpointUrl() != null
+                        && s.getEndpointUrl().startsWith("https://yash-honda-enquiry-crm.onrender.com"))
+                .peek(s -> s.setEndpointUrl("https://yash-honda-enquiry-crm-cdic.onrender.com/api/health"))
+                .toList();
+        if (!toUpdate.isEmpty()) {
+            serviceResourceRepository.saveAll(toUpdate);
+        }
     }
 
     private void seedRealRegistry() {

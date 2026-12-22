@@ -77,25 +77,6 @@ public class LiveProbeService {
             }
         }
 
-        for (ServiceResourceEntity s : services) {
-            if (s.getEndpointUrl() == null || s.getEndpointUrl().isBlank()) {
-                Long projectId = serviceProjectIds.get(s.getId());
-                if (projectId != null) {
-                    logs.add(ServiceLogService.buildEntry(
-                            projectId,
-                            s.getId(),
-                            s.getName(),
-                            s.getProvider(),
-                            "LIVE_PROBE",
-                            "WARN",
-                            null,
-                            null,
-                            "No endpoint URL configured; HTTP probe skipped (awaiting provider API or URL)"
-                    ));
-                }
-            }
-        }
-
         serviceResourceRepository.saveAll(probeTargets);
         serviceLogService.recordAll(logs);
 

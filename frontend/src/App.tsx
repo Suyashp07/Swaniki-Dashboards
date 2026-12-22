@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
-import { BarChart3, Layers, RefreshCw } from 'lucide-react';
-import { fetchOverview, fetchProviderStatus, triggerLiveSync } from './api/dashboardApi';
-import type { OverviewResponse, ProviderStatus } from './types/dashboard';
+import { fetchOverview, triggerLiveSync } from './api/dashboardApi';
+import type { OverviewResponse } from './types/dashboard';
 import { RadialGauge } from './components/RadialGauge';
 import { MetricBar } from './components/MetricBar';
 import { ProjectsVisualTab } from './components/ProjectsVisualTab';
@@ -11,7 +10,6 @@ type ProjectTab = 'visuals' | 'details';
 
 export function App() {
   const [overview, setOverview] = useState<OverviewResponse | null>(null);
-  const [providerStatus, setProviderStatus] = useState<ProviderStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<ProjectTab>('visuals');
@@ -37,7 +35,6 @@ export function App() {
         return data.projects[0]?.id ?? null;
       });
       setRefreshToken((n) => n + 1);
-      fetchProviderStatus().then(setProviderStatus).catch(() => {});
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to reach backend');
     } finally {
@@ -57,46 +54,18 @@ export function App() {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <div className="mx-auto max-w-6xl px-5 py-8 space-y-6">
-        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
+        <header className="flex items-center justify-between border-b border-slate-200 pb-4">
           <div>
             <h1 className="text-xl font-semibold text-slate-900">Swaniki Dashboard</h1>
-            <p className="text-xs text-slate-500">
-              AWS, Render & Vercel health, telemetry visualizations, and project logs
-            </p>
+            <p className="text-xs text-slate-500">AWS, Render & Vercel health and plan capacity</p>
           </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            {providerStatus && (
-              <div className="hidden sm:flex items-center gap-1.5">
-                {(['aws', 'render', 'vercel'] as const).map((key) => {
-                  const info = providerStatus[key];
-                  return (
-                    <span
-                      key={key}
-                      title={info.mode}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600"
-                    >
-                      <span
-                        className={`h-1.5 w-1.5 rounded-full ${
-                          info.connected ? 'bg-emerald-500' : 'bg-amber-400'
-                        }`}
-                      />
-                      {key.toUpperCase()}
-                    </span>
-                  );
-                })}
-              </div>
-            )}
-
-            <button
-              onClick={() => loadData(true)}
-              disabled={loading}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-              {loading ? 'Probing...' : 'Refresh'}
-            </button>
-          </div>
+          <button
+            onClick={() => loadData(true)}
+            disabled={loading}
+            className="rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
+          >
+            {loading ? 'Probing...' : 'Refresh'}
+          </button>
         </header>
 
         {error && (
@@ -132,46 +101,42 @@ export function App() {
               </div>
             </section>
 
-            {/* Two-Tab Projects Section */}
             <section className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
-                  Projects ({overview.projects.length})
+                  Projects
                 </h2>
 
                 <div
                   role="tablist"
                   aria-label="Projects view tabs"
-                  className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1"
+                  className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5"
                 >
                   <button
                     type="button"
                     role="tab"
                     aria-selected={activeTab === 'visuals'}
                     onClick={() => setActiveTab('visuals')}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                    className={`rounded-md px-3 py-1 text-xs font-medium cursor-pointer ${
                       activeTab === 'visuals'
                         ? 'bg-white text-slate-900 shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
-                    <BarChart3 className="h-3.5 w-3.5" />
                     Visual Overview
                   </button>
-
                   <button
                     type="button"
                     role="tab"
                     aria-selected={activeTab === 'details'}
                     onClick={() => setActiveTab('details')}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                    className={`rounded-md px-3 py-1 text-xs font-medium cursor-pointer ${
                       activeTab === 'details'
                         ? 'bg-white text-slate-900 shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
-                    <Layers className="h-3.5 w-3.5" />
-                    Project Details & Logs
+                    Details & Logs
                   </button>
                 </div>
               </div>
@@ -215,13 +180,12 @@ export function App() {
                       />
                     </div>
                     <div className="space-y-2.5">
-                      <MetricBar label="RAM" used={quota.ramUsedMb} limit={quota.ramLimitMb} unit="MB" />
-                      <MetricBar label="Storage" used={quota.diskUsedGb} limit={quota.diskLimitGb} unit="GB" />
+                      <MetricBar label="RAM" used={quota.ramUsedMb} limit={quota.ramLimitMb} />
+                      <MetricBar label="Storage" used={quota.diskUsedGb} limit={quota.diskLimitGb} />
                       <MetricBar
                         label="Bandwidth"
                         used={quota.bandwidthUsedGb}
                         limit={quota.bandwidthLimitGb}
-                        unit="GB"
                       />
                     </div>
                   </div>

@@ -130,9 +130,20 @@ public class LiveProbeService {
                 service.setTelemetrySource("LIVE_PROBE");
             }
 
+            boolean renderSuspended = response.headers()
+                    .firstValue("x-render-routing")
+                    .map(v -> v.equalsIgnoreCase("suspend-by-user"))
+                    .orElse(false)
+                    || (response.body() != null && response.body().contains("Service Suspended"));
+
             String level;
             String message;
-            if (code >= 200 && code < 400) {
+            if (renderSuspended) {
+                service.setStatus("DOWN");
+                service.setLiveDetail("Suspended on Render");
+                level = "ERROR";
+                message = String.format("Service is suspended on Render (HTTP %d). Resume it in the Render dashboard.", code);
+            } else if (code >= 200 && code < 400) {
                 int priorFailures = (serviceKey != null) ? consecutiveFailures.getOrDefault(serviceKey, 0) : 0;
                 if (serviceKey != null) {
                     consecutiveFailures.remove(serviceKey);

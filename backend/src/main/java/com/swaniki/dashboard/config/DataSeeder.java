@@ -72,11 +72,18 @@ public class DataSeeder implements CommandLineRunner {
     }
 
     private void migrateLegacyEndpoints() {
-        List<ServiceResourceEntity> toUpdate = serviceResourceRepository.findAll().stream()
-                .filter(s -> s.getEndpointUrl() != null
-                        && s.getEndpointUrl().startsWith("https://yash-honda-enquiry-crm.onrender.com"))
-                .peek(s -> s.setEndpointUrl("https://yash-honda-enquiry-crm-cdic.onrender.com/api/health"))
-                .toList();
+        List<ServiceResourceEntity> toUpdate = new java.util.ArrayList<>();
+        for (ServiceResourceEntity s : serviceResourceRepository.findAll()) {
+            String url = s.getEndpointUrl();
+            if (url == null) continue;
+            if (url.startsWith("https://yash-honda-enquiry-crm.onrender.com")) {
+                s.setEndpointUrl("https://yash-honda-enquiry-crm-cdic.onrender.com/api/health");
+                toUpdate.add(s);
+            } else if (url.startsWith("https://yash-honda-whatsapp-bridge.onrender.com")) {
+                s.setEndpointUrl("https://yash-honda-attendance-dashboard-new.onrender.com");
+                toUpdate.add(s);
+            }
+        }
         if (!toUpdate.isEmpty()) {
             serviceResourceRepository.saveAll(toUpdate);
         }
@@ -103,7 +110,7 @@ public class DataSeeder implements CommandLineRunner {
         );
         ServiceResourceEntity attBridge = createService(
                 attendance, "yash-honda-whatsapp-bridge", "Bridge", "Render",
-                "Singapore", "https://yash-honda-whatsapp-bridge.onrender.com/health",
+                "Singapore", "https://yash-honda-attendance-dashboard-new.onrender.com",
                 "Render Free (512 MB)", 512.0, null, 100.0
         );
         attendance.setServices(List.of(attFrontend, attBackend, attBridge));

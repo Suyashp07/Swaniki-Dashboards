@@ -190,6 +190,8 @@ public class RenderCollectorService {
                     }
                     return false;
                 })
+                .sorted(java.util.Comparator.comparingInt(e ->
+                        (e.getProject() != null && "render-workspace".equals(e.getProject().getSlug())) ? 1 : 0))
                 .findFirst()
                 .orElse(null);
     }

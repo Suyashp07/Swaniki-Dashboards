@@ -107,6 +107,7 @@ public class RenderCollectorService {
                 String ownerId = svc.path("ownerId").asText("");
                 String name = svc.path("name").asText("");
                 if (name.isBlank()) continue;
+                if (name.toLowerCase().contains("mini-online-store")) continue;
 
                 String suspended = svc.path("suspended").asText("not_suspended");
                 String plan = svc.path("serviceDetails").path("plan").asText("");

@@ -87,6 +87,28 @@ public class DataSeeder implements CommandLineRunner {
         if (!toUpdate.isEmpty()) {
             serviceResourceRepository.saveAll(toUpdate);
         }
+
+        // Remove Vacancy Hiring Tracker project and mini-online-store-api / empty render-workspace
+        projectRepository.findBySlug("yash-honda-hiring-tracker")
+                .ifPresent(projectRepository::delete);
+
+        projectRepository.findBySlug("render-workspace").ifPresent(renderProject -> {
+            boolean removed = renderProject.getServices().removeIf(s ->
+                    s.getName().toLowerCase().contains("mini-online-store")
+                            || (s.getEndpointUrl() != null && s.getEndpointUrl().toLowerCase().contains("mini-online-store"))
+                            || s.getName().equalsIgnoreCase("Yash-Honda-Attendance-Dashboard-New"));
+            if (renderProject.getServices().isEmpty()) {
+                projectRepository.delete(renderProject);
+            } else if (removed) {
+                projectRepository.save(renderProject);
+            }
+        });
+
+        // Ensure Vibe by Swaniki exists in already-seeded databases
+        if (projectRepository.findBySlug("vibe-by-swaniki").isEmpty()) {
+            ProjectEntity vibe = buildVibeProject();
+            projectRepository.save(vibe);
+        }
     }
 
     private void seedRealRegistry() {
@@ -130,22 +152,7 @@ public class DataSeeder implements CommandLineRunner {
         );
         crm.setServices(List.of(crmBackend));
 
-        // 3. Yash Honda Vacancy Hiring Tracker
-        ProjectEntity hiring = new ProjectEntity();
-        hiring.setSlug("yash-honda-hiring-tracker");
-        hiring.setName("Yash Honda Vacancy Hiring Tracker");
-        hiring.setDescription("Recruitment pipeline and candidate tracking portal.");
-        hiring.setEnvironment("Production");
-        hiring.setStatus("UNKNOWN");
-
-        ServiceResourceEntity hiringApp = createService(
-                hiring, "Hiring Tracker (Next.js)", "Frontend", "Vercel",
-                "Mumbai (bom1)", null,
-                "Vercel Hobby", null, null, 100.0
-        );
-        hiring.setServices(List.of(hiringApp));
-
-        projectRepository.saveAll(List.of(attendance, crm, hiring));
+        projectRepository.saveAll(List.of(attendance, crm, buildVibeProject()));
 
         // Purchased Plan Registry (no fake usage numbers — populated only by real API/Agent)
         PlanQuotaEntity awsPlan = new PlanQuotaEntity();
@@ -175,6 +182,23 @@ public class DataSeeder implements CommandLineRunner {
         vercelPlan.setBuildMinutesLimit(6000);
 
         planQuotaRepository.saveAll(List.of(awsPlan, renderPlan, vercelPlan));
+    }
+
+    private ProjectEntity buildVibeProject() {
+        ProjectEntity vibe = new ProjectEntity();
+        vibe.setSlug("vibe-by-swaniki");
+        vibe.setName("Vibe by Swaniki");
+        vibe.setDescription("Whitelabel event network and discovery platform.");
+        vibe.setEnvironment("Production");
+        vibe.setStatus("UNKNOWN");
+
+        ServiceResourceEntity vibeApp = createService(
+                vibe, "Vibe Web App (Next.js)", "Frontend", "Vercel",
+                "Mumbai (bom1) • Cloudflare DNS: swaniki.com", "https://vibe.swaniki.com/",
+                "Vercel Hobby", null, null, 100.0
+        );
+        vibe.setServices(List.of(vibeApp));
+        return vibe;
     }
 
     private ServiceResourceEntity createService(

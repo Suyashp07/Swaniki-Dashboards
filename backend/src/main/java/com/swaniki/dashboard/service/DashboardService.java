@@ -147,7 +147,10 @@ public class DashboardService {
                         degraded ? "WARN" : "INFO",
                         null,
                         null,
-                        String.format("EC2 agent (%s): RAM %.0f/%.0f MB, Disk %.1f/%.1f GB, CPU %.2f%%",
+                        String.format(
+                                degraded
+                                        ? "Warning: Server %s is running low on memory or storage (Memory %.0f/%.0f MB, Storage %.1f/%.1f GB, CPU %.1f%%)."
+                                        : "Server %s is running fine (Memory %.0f/%.0f MB, Storage %.1f/%.1f GB, CPU %.1f%%).",
                                 request.hostId(), request.ramUsedMb(), request.ramTotalMb(),
                                 request.diskUsedGb(), request.diskTotalGb(), request.cpuPercent())
                 ));

@@ -128,7 +128,7 @@ public class AwsSshCollectorService {
                             "INFO",
                             null,
                             null,
-                            String.format("SSH metrics from %s: RAM %.0f/%.0f MB, Disk %.0f/%.0f GB",
+                            String.format("Server check (%s): Using %.0f of %.0f MB memory and %.0f of %.0f GB storage.",
                                     host, ramUsedMb, ramTotalMb, diskUsedGb, diskTotalGb)
                     ));
                 }

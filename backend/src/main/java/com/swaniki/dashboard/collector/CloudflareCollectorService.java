@@ -302,7 +302,7 @@ public class CloudflareCollectorService {
                 level,
                 null,
                 null,
-                String.format("%s (%s): %d visitors today (%d/7d), %d page views/7d, %d requests (%.0f%% cached), %d threats, %d 5xx",
+                String.format("%s (%s): %d visitors today (%d this week), %d page views this week, %d total requests (%.0f%% served fast from cache). Blocked %d threats and saw %d server errors.",
                         zone.domain(), zone.planName(), visitorsToday, visitors7d, pageViews7d,
                         requests7d, cachePct, threats7d, s5xx),
                 Instant.now(),

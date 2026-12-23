@@ -96,11 +96,19 @@ public class VercelCollectorService {
             String commitMsg = dep.path("meta").path("githubCommitMessage").asText("").replace("\n", " ").trim();
             String targetEnv = dep.path("target").asText("preview");
 
-            StringBuilder msg = new StringBuilder("Vercel deploy ")
-                    .append(state)
-                    .append(" (").append(targetEnv).append(")");
-            if (!branch.isBlank()) msg.append(" [").append(branch).append("]");
-            if (!commitMsg.isBlank()) msg.append(": ").append(commitMsg);
+            String friendlyState = switch (state.toUpperCase()) {
+                case "READY" -> "is live";
+                case "BUILDING", "INITIALIZING", "QUEUED" -> "is being published";
+                case "ERROR" -> "failed to publish";
+                case "CANCELED" -> "was canceled";
+                default -> state.toLowerCase();
+            };
+            String friendlyEnv = "production".equalsIgnoreCase(targetEnv) ? "live site" : "preview";
+            StringBuilder msg = new StringBuilder("Website update ")
+                    .append(friendlyState)
+                    .append(" (").append(friendlyEnv).append(")");
+            if (!branch.isBlank()) msg.append(" from ").append(branch);
+            if (!commitMsg.isBlank()) msg.append(" — \"").append(commitMsg).append("\"");
 
             String level = "ERROR".equalsIgnoreCase(state) ? "ERROR"
                     : "CANCELED".equalsIgnoreCase(state) ? "WARN"

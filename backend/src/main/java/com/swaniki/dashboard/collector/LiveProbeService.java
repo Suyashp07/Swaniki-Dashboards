@@ -19,6 +19,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.security.cert.X509Certificate;
 import java.time.Duration;
 import java.time.Instant;
@@ -26,18 +27,24 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 public class LiveProbeService {
 
     private static final Logger log = LoggerFactory.getLogger(LiveProbeService.class);
     private static final int MAX_HISTORY = 12;
+    private static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(15);
+    private static final Duration RENDER_FREE_TIMEOUT = Duration.ofSeconds(75);
+    private static final int RENDER_FREE_FAILURES_BEFORE_DOWN = 2;
+    private static final long SLOW_THRESHOLD_MS = 10_000;
 
     private final ServiceResourceRepository serviceResourceRepository;
     private final PlanQuotaRepository planQuotaRepository;
     private final ServiceLogService serviceLogService;
     private final HttpClient httpClient;
     private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ConcurrentHashMap<Long, Integer> consecutiveFailures = new ConcurrentHashMap<>();
 
     public LiveProbeService(
             ServiceResourceRepository serviceResourceRepository,
@@ -98,11 +105,14 @@ public class LiveProbeService {
     }
 
     private ServiceLogEntity probeSingle(ServiceResourceEntity service, Long projectId) {
+        boolean renderFree = isRenderFree(service);
+        Duration timeout = renderFree ? RENDER_FREE_TIMEOUT : DEFAULT_TIMEOUT;
+        Long serviceKey = service.getId();
         long startNanos = System.nanoTime();
         try {
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(service.getEndpointUrl()))
-                    .timeout(Duration.ofSeconds(15))
+                    .timeout(timeout)
                     .GET()
                     .build();
 
@@ -121,24 +131,53 @@ public class LiveProbeService {
             }
 
             String level;
+            String message;
             if (code >= 200 && code < 400) {
-                if (latencyMs > 10000) {
+                int priorFailures = (serviceKey != null) ? consecutiveFailures.getOrDefault(serviceKey, 0) : 0;
+                if (serviceKey != null) {
+                    consecutiveFailures.remove(serviceKey);
+                }
+
+                if (renderFree && (latencyMs > SLOW_THRESHOLD_MS || priorFailures > 0)) {
+                    service.setStatus("HEALTHY");
+                    service.setLiveDetail("Online (woke up from sleep)");
+                    level = "INFO";
+                    message = formatWokeUpMessage(latencyMs, service);
+                } else if (latencyMs > SLOW_THRESHOLD_MS) {
                     service.setStatus("DEGRADED");
                     level = "WARN";
+                    message = formatSlowMessage(latencyMs, service);
                 } else {
                     service.setStatus("HEALTHY");
                     level = "INFO";
+                    message = formatHealthyMessage(latencyMs, service);
+                }
+            } else if (renderFree && (code == 502 || code == 503 || code == 504)) {
+                int failures = (serviceKey != null)
+                        ? consecutiveFailures.merge(serviceKey, 1, Integer::sum)
+                        : 1;
+                if (failures < RENDER_FREE_FAILURES_BEFORE_DOWN) {
+                    service.setStatus("DEGRADED");
+                    service.setLiveDetail("Waking up from sleep (Render Free)");
+                    level = "WARN";
+                    message = String.format(
+                            "Service is waking up from sleep or restarting (temporary status %d after %s). Will check again next minute.",
+                            code, formatSeconds(latencyMs));
+                } else {
+                    service.setStatus("DOWN");
+                    service.setLiveDetail("Not responding (server error)");
+                    level = "ERROR";
+                    message = String.format(
+                            "Service is still unavailable after %d checks in a row (server returned %d after %s). Please check Render logs.",
+                            failures, code, formatSeconds(latencyMs));
                 }
             } else {
                 service.setStatus("DEGRADED");
                 level = "WARN";
+                message = formatHttpErrorMessage(code, latencyMs);
             }
 
             if (projectId == null) return null;
-            String detail = service.getLiveDetail() != null ? " — " + service.getLiveDetail() : "";
-            String ramInfo = service.getRamUsedMb() != null
-                    ? String.format(" (RAM %.0f MB)", service.getRamUsedMb())
-                    : "";
             return ServiceLogService.buildEntry(
                     projectId,
                     service.getId(),
@@ -148,33 +187,137 @@ public class LiveProbeService {
                     level,
                     code,
                     latencyMs,
-                    String.format("GET %s -> HTTP %d in %dms%s%s",
-                            service.getEndpointUrl(), code, latencyMs, detail, ramInfo)
+                    message
             );
         } catch (Exception ex) {
             long latencyMs = Math.max(1, (System.nanoTime() - startNanos) / 1_000_000);
-            log.debug("Probe failed for {} ({}): {}", service.getName(), service.getEndpointUrl(), ex.getMessage());
+            int failures = (serviceKey != null)
+                    ? consecutiveFailures.merge(serviceKey, 1, Integer::sum)
+                    : 1;
+            boolean timedOut = ex instanceof HttpTimeoutException;
+            log.debug("Probe failed for {} ({}) [attempt={}]: {}",
+                    service.getName(), service.getEndpointUrl(), failures, ex.getMessage());
+
             service.setHttpStatus(0);
             service.setLatencyMs(latencyMs);
             service.setLastSyncedAt(Instant.now());
-            service.setLiveDetail("Unreachable");
-            service.setStatus("DOWN");
+
+            String level;
+            String message;
+            if (renderFree && failures < RENDER_FREE_FAILURES_BEFORE_DOWN) {
+                service.setLiveDetail(timedOut ? "Waking up from sleep (Render Free)" : "Temporary connection issue — retrying");
+                service.setStatus("DEGRADED");
+                level = "WARN";
+                message = timedOut
+                        ? String.format(
+                                "Taking longer than usual to wake up (no reply after %s). Free Render servers sleep when idle and usually take about 1 minute to start — checking again next minute.",
+                                formatSeconds(latencyMs))
+                        : String.format(
+                                "Could not reach the service right now (after %s). Free Render servers sometimes take about 1 minute to wake up — will try again next minute.",
+                                formatSeconds(latencyMs));
+            } else {
+                service.setLiveDetail(timedOut ? "Not responding (timed out)" : "Unreachable");
+                service.setStatus("DOWN");
+                level = "ERROR";
+                message = formatFailureMessage(renderFree, timedOut, failures, latencyMs);
+            }
 
             if (projectId == null) return null;
-            String errMsg = ex.getMessage() != null ? ex.getMessage() : ex.getClass().getSimpleName();
             return ServiceLogService.buildEntry(
                     projectId,
                     service.getId(),
                     service.getName(),
                     service.getProvider(),
                     "LIVE_PROBE",
-                    "ERROR",
+                    level,
                     0,
                     latencyMs,
-                    String.format("GET %s failed after %dms: %s",
-                            service.getEndpointUrl(), latencyMs, errMsg)
+                    message
             );
         }
+    }
+
+    private boolean isRenderFree(ServiceResourceEntity service) {
+        String provider = service.getProvider();
+        String plan = service.getPlanName();
+        String url = service.getEndpointUrl();
+        boolean isRender = (provider != null && provider.equalsIgnoreCase("Render"))
+                || (url != null && url.toLowerCase().contains(".onrender.com"));
+        boolean isFree = plan != null && plan.toLowerCase().contains("free");
+        return isRender && isFree;
+    }
+
+    private String formatHealthyMessage(long latencyMs, ServiceResourceEntity service) {
+        String extras = buildExtras(service);
+        return String.format("Running normally. Replied in %s%s.", formatSeconds(latencyMs), extras);
+    }
+
+    private String formatWokeUpMessage(long latencyMs, ServiceResourceEntity service) {
+        String extras = buildExtras(service);
+        return String.format("Back online after waking up from sleep. It took %s to start%s.",
+                formatSeconds(latencyMs), extras);
+    }
+
+    private String formatSlowMessage(long latencyMs, ServiceResourceEntity service) {
+        String extras = buildExtras(service);
+        return String.format("Online, but responding slowly (took %s)%s.", formatSeconds(latencyMs), extras);
+    }
+
+    private String formatHttpErrorMessage(int code, long latencyMs) {
+        if (code == 404) {
+            return String.format(
+                    "Health check page was not found (error 404 after %s). Please verify the endpoint URL.",
+                    formatSeconds(latencyMs));
+        }
+        if (code >= 500) {
+            return String.format(
+                    "The server reported an internal error (code %d after %s). Please check the server logs.",
+                    code, formatSeconds(latencyMs));
+        }
+        return String.format(
+                "Service responded, but returned an unexpected code (%d after %s).",
+                code, formatSeconds(latencyMs));
+    }
+
+    private String formatFailureMessage(boolean renderFree, boolean timedOut, int failures, long latencyMs) {
+        if (renderFree) {
+            return timedOut
+                    ? String.format(
+                            "Still not responding after %d checks in a row (waited %s this time). It looks stuck or offline — please check Render logs and database status.",
+                            failures, formatSeconds(latencyMs))
+                    : String.format(
+                            "Still unreachable after %d checks in a row (failed after %s). Please check if the service is running in Render.",
+                            failures, formatSeconds(latencyMs));
+        }
+        return timedOut
+                ? String.format(
+                        "Did not respond within %s (check #%d). The server may be overloaded or offline.",
+                        formatSeconds(latencyMs), failures)
+                : String.format(
+                        "Could not connect to the service (failed after %s, check #%d). Check if the server is running and the URL is correct.",
+                        formatSeconds(latencyMs), failures);
+    }
+
+    private String buildExtras(ServiceResourceEntity service) {
+        List<String> parts = new ArrayList<>();
+        if (service.getLiveDetail() != null && !service.getLiveDetail().isBlank()
+                && !"Online".equalsIgnoreCase(service.getLiveDetail())) {
+            parts.add(service.getLiveDetail());
+        }
+        if (service.getRamUsedMb() != null) {
+            parts.add(String.format("Memory: %.0f MB", service.getRamUsedMb()));
+        }
+        return parts.isEmpty() ? "" : " — " + String.join(", ", parts);
+    }
+
+    private String formatSeconds(long ms) {
+        if (ms < 1000) {
+            return String.format("%.1fs", ms / 1000.0);
+        }
+        if (ms < 10_000) {
+            return String.format("%.1fs", ms / 1000.0);
+        }
+        return String.format("%ds", Math.round(ms / 1000.0));
     }
 
     private void applyHealthPayload(ServiceResourceEntity service, String body) {
@@ -235,11 +378,11 @@ public class LiveProbeService {
             sslContext.init(null, trustAll, new java.security.SecureRandom());
             return HttpClient.newBuilder()
                     .sslContext(sslContext)
-                    .connectTimeout(Duration.ofSeconds(8))
+                    .connectTimeout(Duration.ofSeconds(10))
                     .followRedirects(HttpClient.Redirect.NORMAL)
                     .build();
         } catch (Exception e) {
-            return HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
+            return HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
         }
     }
 }

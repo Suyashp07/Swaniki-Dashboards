@@ -6,6 +6,7 @@ interface RadialGaugeProps {
   limit: number | null;
   size?: number;
   variant?: 'usage' | 'health';
+  sublabel?: string;
 }
 
 export function RadialGauge({
@@ -14,6 +15,7 @@ export function RadialGauge({
   limit,
   size = 104,
   variant = 'usage',
+  sublabel,
 }: RadialGaugeProps) {
   const hasData = used !== null && limit !== null && limit > 0;
   const pct = hasData ? Math.min(100, Math.round((used / limit) * 100)) : 0;
@@ -35,7 +37,7 @@ export function RadialGauge({
   const data = [{ name: label, value: hasData ? pct : 0 }];
 
   return (
-    <div className="flex flex-col items-center justify-center gap-2">
+    <div className="flex flex-col items-center justify-center gap-1.5">
       <div className="relative flex items-center justify-center" style={{ width: size, height: size }}>
         <RadialBarChart
           width={size}
@@ -61,13 +63,16 @@ export function RadialGauge({
 
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
           {hasData ? (
-            <span className="text-base font-semibold text-slate-900">{pct}%</span>
+            <span className="text-base font-semibold text-slate-900 tabular-nums">{pct}%</span>
           ) : (
             <span className="text-[11px] text-slate-400">Awaiting</span>
           )}
         </div>
       </div>
-      <span className="text-xs font-medium text-slate-600">{label}</span>
+      <div className="text-center leading-tight">
+        <div className="text-xs font-medium text-slate-700">{label}</div>
+        {sublabel && <div className="text-[11px] text-slate-500 tabular-nums mt-0.5">{sublabel}</div>}
+      </div>
     </div>
   );
 }

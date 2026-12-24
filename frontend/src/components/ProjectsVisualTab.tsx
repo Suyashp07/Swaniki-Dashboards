@@ -25,6 +25,7 @@ interface ProjectsVisualTabProps {
   planQuotas: PlanQuota[];
   providerStatus: ProviderStatus | null;
   onSelectProject: (projectId: number) => void;
+  section?: 'overview' | 'projects' | 'all';
 }
 
 const STATUS_DOT: Record<string, string> = {
@@ -90,7 +91,11 @@ export function ProjectsVisualTab({
   planQuotas,
   providerStatus,
   onSelectProject,
+  section = 'all',
 }: ProjectsVisualTabProps) {
+  const showOverview = section === 'all' || section === 'overview';
+  const showProjects = section === 'all' || section === 'projects';
+  const showPlatforms = section === 'all';
   const allServices = projects.flatMap((p) => p.services);
 
   // 1. Health Distribution Donut
@@ -148,7 +153,7 @@ export function ProjectsVisualTab({
   return (
     <div className="space-y-6">
       {/* Live Alerts Strip (only shown when real alerts exist) */}
-      {alerts.length > 0 && (
+      {showOverview && alerts.length > 0 && (
         <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 space-y-1.5">
           <div className="text-xs font-semibold uppercase tracking-wide text-red-800">
             Active Alerts ({alerts.length})
@@ -168,6 +173,7 @@ export function ProjectsVisualTab({
       )}
 
       {/* Row 1: Fleet Health Donut & Provider Footprint */}
+      {showOverview && (
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
           <div className="flex items-center justify-between">
@@ -287,8 +293,10 @@ export function ProjectsVisualTab({
           </div>
         </div>
       </div>
+      )}
 
       {/* Row 2: Response Time Bar & Multi-Service Probe Trend */}
+      {showOverview && (
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
           <div className="flex items-center justify-between">
@@ -390,16 +398,20 @@ export function ProjectsVisualTab({
           </div>
         </div>
       </div>
+      )}
 
       {/* Row 3: Elaborate Platform-by-Platform Breakdown */}
-      <PlatformBreakdownSection
-        projects={projects}
-        planQuotas={planQuotas}
-        providerStatus={providerStatus}
-        onSelectProject={onSelectProject}
-      />
+      {showPlatforms && (
+        <PlatformBreakdownSection
+          projects={projects}
+          planQuotas={planQuotas}
+          providerStatus={providerStatus}
+          onSelectProject={onSelectProject}
+        />
+      )}
 
       {/* Row 4: Elaborate Project Visual Cards */}
+      {showProjects && (
       <div className="space-y-4">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
           Projects Overview ({projects.length})
@@ -592,6 +604,7 @@ export function ProjectsVisualTab({
           );
         })}
       </div>
+      )}
     </div>
   );
 }

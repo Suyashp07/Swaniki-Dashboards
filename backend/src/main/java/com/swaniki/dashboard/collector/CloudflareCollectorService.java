@@ -61,12 +61,21 @@ public class CloudflareCollectorService {
         if (apiToken == null || apiToken.isBlank()) {
             return false;
         }
-        String token = apiToken.trim();
+        List<String> tokens = Arrays.stream(apiToken.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .toList();
+        if (tokens.isEmpty()) {
+            return false;
+        }
 
         List<ServiceResourceEntity> cloudflareServices = serviceResourceRepository.findAll().stream()
                 .filter(s -> s.getProject() != null)
-                .filter(s -> (s.getHostLocation() != null && s.getHostLocation().toLowerCase().contains("cloudflare"))
-                        || (s.getEndpointUrl() != null && s.getEndpointUrl().toLowerCase().contains("swaniki.com")))
+                .filter(s -> "Cloudflare".equalsIgnoreCase(s.getProvider())
+                        || (s.getHostLocation() != null && s.getHostLocation().toLowerCase().contains("cloudflare"))
+                        || (s.getEndpointUrl() != null && (
+                                s.getEndpointUrl().toLowerCase().contains("swaniki.com")
+                                        || s.getEndpointUrl().toLowerCase().contains("yashhonda.com"))))
                 .toList();
 
         if (cloudflareServices.isEmpty()) {
@@ -81,11 +90,20 @@ public class CloudflareCollectorService {
             if (domain.isBlank()) continue;
 
             try {
-                ZoneMeta zone = resolveZone(token, domain);
-                if (zone == null) continue;
+                ZoneMeta zone = null;
+                String matchedToken = null;
+                for (String token : tokens) {
+                    ZoneMeta candidate = resolveZone(token, domain, tokens.size() == 1);
+                    if (candidate != null) {
+                        zone = candidate;
+                        matchedToken = token;
+                        break;
+                    }
+                }
+                if (zone == null || matchedToken == null) continue;
 
-                String sslMode = fetchSslMode(token, zone.zoneId());
-                if (collectZoneAnalytics(token, zone, sslMode, service, logs)) {
+                String sslMode = fetchSslMode(matchedToken, zone.zoneId());
+                if (collectZoneAnalytics(matchedToken, zone, sslMode, service, logs)) {
                     synced++;
                 }
             } catch (Exception e) {
@@ -312,9 +330,9 @@ public class CloudflareCollectorService {
         return true;
     }
 
-    private ZoneMeta resolveZone(String token, String domain) {
+    private ZoneMeta resolveZone(String token, String domain, boolean allowConfiguredZoneId) {
         try {
-            String url = (configuredZoneId != null && !configuredZoneId.isBlank())
+            String url = (allowConfiguredZoneId && configuredZoneId != null && !configuredZoneId.isBlank())
                     ? "https://api.cloudflare.com/client/v4/zones/" + URLEncoder.encode(configuredZoneId.trim(), StandardCharsets.UTF_8)
                     : "https://api.cloudflare.com/client/v4/zones?name=" + URLEncoder.encode(domain, StandardCharsets.UTF_8);
 

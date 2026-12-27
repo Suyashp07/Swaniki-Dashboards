@@ -79,8 +79,9 @@ public class DataSeeder implements CommandLineRunner {
             if (url.startsWith("https://yash-honda-enquiry-crm.onrender.com")) {
                 s.setEndpointUrl("https://yash-honda-enquiry-crm-cdic.onrender.com/api/health");
                 toUpdate.add(s);
-            } else if (url.startsWith("https://yash-honda-whatsapp-bridge.onrender.com")) {
-                s.setEndpointUrl("https://yash-honda-attendance-dashboard-new.onrender.com");
+            } else if (url.startsWith("https://yash-honda-whatsapp-bridge.onrender.com")
+                    || url.startsWith("https://yash-honda-attendance-dashboard-new.onrender.com")) {
+                s.setEndpointUrl("https://attendance-dashboard-whatsapp-bridge.onrender.com/health");
                 toUpdate.add(s);
             }
         }
@@ -106,8 +107,12 @@ public class DataSeeder implements CommandLineRunner {
 
         // Ensure Vibe by Swaniki exists in already-seeded databases
         if (projectRepository.findBySlug("vibe-by-swaniki").isEmpty()) {
-            ProjectEntity vibe = buildVibeProject();
-            projectRepository.save(vibe);
+            projectRepository.save(buildVibeProject());
+        }
+
+        // Ensure Yash Honda Website exists in already-seeded databases
+        if (projectRepository.findBySlug("yash-honda-website").isEmpty()) {
+            projectRepository.save(buildYashHondaWebsiteProject());
         }
     }
 
@@ -132,7 +137,7 @@ public class DataSeeder implements CommandLineRunner {
         );
         ServiceResourceEntity attBridge = createService(
                 attendance, "yash-honda-whatsapp-bridge", "Bridge", "Render",
-                "Singapore", "https://yash-honda-attendance-dashboard-new.onrender.com",
+                "Singapore", "https://attendance-dashboard-whatsapp-bridge.onrender.com/health",
                 "Render Free (512 MB)", 512.0, null, 100.0
         );
         attendance.setServices(List.of(attFrontend, attBackend, attBridge));
@@ -152,7 +157,7 @@ public class DataSeeder implements CommandLineRunner {
         );
         crm.setServices(List.of(crmBackend));
 
-        projectRepository.saveAll(List.of(attendance, crm, buildVibeProject()));
+        projectRepository.saveAll(List.of(attendance, crm, buildVibeProject(), buildYashHondaWebsiteProject()));
 
         // Purchased Plan Registry (no fake usage numbers — populated only by real API/Agent)
         PlanQuotaEntity awsPlan = new PlanQuotaEntity();
@@ -182,6 +187,23 @@ public class DataSeeder implements CommandLineRunner {
         vercelPlan.setBuildMinutesLimit(6000);
 
         planQuotaRepository.saveAll(List.of(awsPlan, renderPlan, vercelPlan));
+    }
+
+    private ProjectEntity buildYashHondaWebsiteProject() {
+        ProjectEntity website = new ProjectEntity();
+        website.setSlug("yash-honda-website");
+        website.setName("Yash Honda Website");
+        website.setDescription("Official Yash Honda dealership website hosted on Cloudflare.");
+        website.setEnvironment("Production");
+        website.setStatus("UNKNOWN");
+
+        ServiceResourceEntity siteApp = createService(
+                website, "Yash Honda Website", "Frontend", "Cloudflare",
+                "Cloudflare Edge (yashhonda.com)", "https://yashhonda.com/",
+                "Cloudflare Free", null, null, null
+        );
+        website.setServices(List.of(siteApp));
+        return website;
     }
 
     private ProjectEntity buildVibeProject() {

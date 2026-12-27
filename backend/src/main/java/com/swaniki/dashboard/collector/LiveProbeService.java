@@ -34,9 +34,9 @@ public class LiveProbeService {
 
     private static final Logger log = LoggerFactory.getLogger(LiveProbeService.class);
     private static final int MAX_HISTORY = 12;
-    private static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(15);
+    private static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(25);
     private static final Duration RENDER_FREE_TIMEOUT = Duration.ofSeconds(75);
-    private static final int RENDER_FREE_FAILURES_BEFORE_DOWN = 2;
+    private static final int FAILURES_BEFORE_DOWN = 2;
     private static final long SLOW_THRESHOLD_MS = 10_000;
 
     private final ServiceResourceRepository serviceResourceRepository;
@@ -167,7 +167,7 @@ public class LiveProbeService {
                 int failures = (serviceKey != null)
                         ? consecutiveFailures.merge(serviceKey, 1, Integer::sum)
                         : 1;
-                if (failures < RENDER_FREE_FAILURES_BEFORE_DOWN) {
+                if (failures < FAILURES_BEFORE_DOWN) {
                     service.setStatus("DEGRADED");
                     service.setLiveDetail("Waking up from sleep (Render Free)");
                     level = "WARN";
@@ -215,16 +215,25 @@ public class LiveProbeService {
 
             String level;
             String message;
-            if (renderFree && failures < RENDER_FREE_FAILURES_BEFORE_DOWN) {
-                service.setLiveDetail(timedOut ? "Waking up from sleep (Render Free)" : "Temporary connection issue — retrying");
+            if (failures < FAILURES_BEFORE_DOWN) {
+                service.setLiveDetail(
+                        renderFree
+                                ? (timedOut ? "Waking up from sleep (Render Free)" : "Temporary connection issue — retrying")
+                                : (timedOut ? "Temporary timeout — retrying" : "Temporary connection issue — retrying")
+                );
                 service.setStatus("DEGRADED");
                 level = "WARN";
-                message = timedOut
-                        ? String.format(
-                                "Taking longer than usual to wake up (no reply after %s). Free Render servers sleep when idle and usually take about 1 minute to start — checking again next minute.",
-                                formatSeconds(latencyMs))
+                message = renderFree
+                        ? (timedOut
+                                ? String.format(
+                                        "Taking longer than usual to wake up (no reply after %s). Free Render servers sleep when idle and usually take about 1 minute to start — checking again next minute.",
+                                        formatSeconds(latencyMs))
+                                : String.format(
+                                        "Could not reach the service right now (after %s). Free Render servers sometimes take about 1 minute to wake up — will try again next minute.",
+                                        formatSeconds(latencyMs)))
                         : String.format(
-                                "Could not reach the service right now (after %s). Free Render servers sometimes take about 1 minute to wake up — will try again next minute.",
+                                "Temporary %s after %s — checking again next minute before marking down.",
+                                timedOut ? "timeout" : "connection issue",
                                 formatSeconds(latencyMs));
             } else {
                 service.setLiveDetail(timedOut ? "Not responding (timed out)" : "Unreachable");

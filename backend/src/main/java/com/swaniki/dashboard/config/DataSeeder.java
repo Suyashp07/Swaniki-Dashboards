@@ -114,6 +114,21 @@ public class DataSeeder implements CommandLineRunner {
         if (projectRepository.findBySlug("yash-honda-website").isEmpty()) {
             projectRepository.save(buildYashHondaWebsiteProject());
         }
+
+        // Ensure Enquiry CRM frontend exists in already-seeded databases
+        projectRepository.findBySlug("yash-honda-enquiry-crm").ifPresent(crm -> {
+            boolean hasFrontend = crm.getServices().stream()
+                    .anyMatch(s -> s.getEndpointUrl() != null
+                            && s.getEndpointUrl().contains("yash-honda-enquiry-crm-frontend.vercel.app"));
+            if (!hasFrontend) {
+                ServiceResourceEntity crmFrontend = createService(
+                        crm, "Enquiry CRM Web App", "Frontend", "Vercel",
+                        "Mumbai (bom1)", "https://yash-honda-enquiry-crm-frontend.vercel.app/",
+                        "Vercel Hobby", null, null, 100.0
+                );
+                serviceResourceRepository.save(crmFrontend);
+            }
+        });
     }
 
     private void seedRealRegistry() {
@@ -150,12 +165,17 @@ public class DataSeeder implements CommandLineRunner {
         crm.setEnvironment("Production");
         crm.setStatus("UNKNOWN");
 
+        ServiceResourceEntity crmFrontend = createService(
+                crm, "Enquiry CRM Web App", "Frontend", "Vercel",
+                "Mumbai (bom1)", "https://yash-honda-enquiry-crm-frontend.vercel.app/",
+                "Vercel Hobby", null, null, 100.0
+        );
         ServiceResourceEntity crmBackend = createService(
                 crm, "yash-honda-backend (Node + Prisma)", "Backend", "Render",
                 "Singapore", "https://yash-honda-enquiry-crm-cdic.onrender.com/api/health",
                 "Render Free (512 MB)", 512.0, null, 100.0
         );
-        crm.setServices(List.of(crmBackend));
+        crm.setServices(List.of(crmFrontend, crmBackend));
 
         projectRepository.saveAll(List.of(attendance, crm, buildVibeProject(), buildYashHondaWebsiteProject()));
 

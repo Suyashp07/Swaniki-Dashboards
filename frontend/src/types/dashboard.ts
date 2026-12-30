@@ -31,7 +31,13 @@ export interface DomainDailyPoint {
   requests: number;
   cachedRequests: number;
   bytes: number;
+  cachedBytes?: number;
   threats: number;
+  status2xx?: number;
+  status3xx?: number;
+  status4xx?: number;
+  status5xx?: number;
+  countries?: DomainCountryTraffic[];
 }
 
 export interface DomainCountryTraffic {
@@ -39,6 +45,11 @@ export interface DomainCountryTraffic {
   requests: number;
   bytes: number;
   threats: number;
+}
+
+export interface DomainSubdomainTraffic {
+  host: string;
+  requests: number;
 }
 
 export interface DomainAnalytics {
@@ -64,6 +75,7 @@ export interface DomainAnalytics {
   status5xx7d: number;
   dailyPoints: DomainDailyPoint[];
   topCountries: DomainCountryTraffic[];
+  subdomains?: DomainSubdomainTraffic[];
   lastSyncedAt: string | null;
 }
 

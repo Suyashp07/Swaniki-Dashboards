@@ -412,9 +412,11 @@ async function initPgSchema() {
       status_5xx_7d BIGINT NOT NULL DEFAULT 0,
       daily_points_json TEXT,
       top_countries_json TEXT,
+      subdomains_json TEXT,
       last_synced_at TIMESTAMPTZ,
       UNIQUE(project_id, domain)
     );
+    ALTER TABLE domain_analytics ADD COLUMN IF NOT EXISTS subdomains_json TEXT;
   `);
 
   // Seed if empty
@@ -619,8 +621,8 @@ function createPgStore() {
            visitors_today, visitors_7d, page_views_today, page_views_7d,
            requests_today, requests_7d, cached_requests_7d, bandwidth_bytes_7d,
            cached_bytes_7d, threats_7d, status_2xx_7d, status_3xx_7d, status_4xx_7d,
-           status_5xx_7d, daily_points_json, top_countries_json, last_synced_at
-         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23)
+           status_5xx_7d, daily_points_json, top_countries_json, subdomains_json, last_synced_at
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24)
          ON CONFLICT (project_id, domain) DO UPDATE SET
            zone_id=EXCLUDED.zone_id, plan_name=EXCLUDED.plan_name, zone_status=EXCLUDED.zone_status,
            ssl_mode=EXCLUDED.ssl_mode, visitors_today=EXCLUDED.visitors_today, visitors_7d=EXCLUDED.visitors_7d,
@@ -631,6 +633,7 @@ function createPgStore() {
            status_2xx_7d=EXCLUDED.status_2xx_7d, status_3xx_7d=EXCLUDED.status_3xx_7d,
            status_4xx_7d=EXCLUDED.status_4xx_7d, status_5xx_7d=EXCLUDED.status_5xx_7d,
            daily_points_json=EXCLUDED.daily_points_json, top_countries_json=EXCLUDED.top_countries_json,
+           subdomains_json=EXCLUDED.subdomains_json,
            last_synced_at=EXCLUDED.last_synced_at`,
         [
           r.projectId, r.domain, r.zoneId, r.planName, r.zoneStatus, r.sslMode,
@@ -638,6 +641,7 @@ function createPgStore() {
           r.requestsToday, r.requests7d, r.cachedRequests7d, r.bandwidthBytes7d,
           r.cachedBytes7d, r.threats7d, r.status2xx7d, r.status3xx7d, r.status4xx7d,
           r.status5xx7d, JSON.stringify(r.dailyPoints || []), JSON.stringify(r.topCountries || []),
+          JSON.stringify(r.subdomains || []),
           r.lastSyncedAt || new Date().toISOString(),
         ]
       );
@@ -759,8 +763,10 @@ function createPgStore() {
       const domainAnalytics = daRows.map((e) => {
         let dailyPoints = [];
         let topCountries = [];
+        let subdomains = [];
         try { dailyPoints = JSON.parse(e.daily_points_json || '[]'); } catch {}
         try { topCountries = JSON.parse(e.top_countries_json || '[]'); } catch {}
+        try { subdomains = JSON.parse(e.subdomains_json || '[]'); } catch {}
         const req7d = Number(e.requests_7d || 0);
         const cached7d = Number(e.cached_requests_7d || 0);
         return {
@@ -787,6 +793,7 @@ function createPgStore() {
           status5xx7d: Number(e.status_5xx_7d || 0),
           dailyPoints,
           topCountries,
+          subdomains,
           lastSyncedAt: e.last_synced_at ? new Date(e.last_synced_at).toISOString() : null,
         };
       });

@@ -4,7 +4,7 @@
 
 set -euo pipefail
 
-API_URL="${SWANIKI_API_URL:-https://swaniki-dashboards-1020875564461.europe-west1.run.app/api/agent/ingest}"
+API_URL="${SWANIKI_API_URL:-https://swaniki-dashboards.vercel.app/api/agent/ingest}"
 AGENT_KEY="${SWANIKI_AGENT_KEY:-dev-agent-key}"
 HOST_ID="${SWANIKI_HOST_ID:-15.206.246.11}"
 

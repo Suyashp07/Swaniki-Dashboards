@@ -1,8 +1,8 @@
 {
   "rewrites": [
     {
-      "source": "/api/:path*",
-      "destination": "https://swaniki-dashboards-1020875564461.europe-west1.run.app/api/:path*"
+      "source": "/api/(.*)",
+      "destination": "/api/index.mjs"
     },
     {
       "source": "/(.*)",

@@ -24,7 +24,7 @@ function loadEnvFile(filePath) {
 loadEnvFile(path.resolve(__dirname, '../.env'));
 loadEnvFile(path.resolve(__dirname, '../../backend/.env'));
 
-const port = Number(process.env.PORT || 8080);
+const port = Number(process.env.PORT);
 const server = http.createServer((req, res) => {
   handleApiRequest(req, res);
 });

@@ -150,6 +150,17 @@ export function ProjectsVisualTab({
     return row;
   });
 
+  // 5. Unique Cloudflare domains across all projects (deduplicated so swaniki.com isn't counted twice)
+  const uniqueDomainsMap = new Map<string, NonNullable<Project['domainAnalytics']>[number]>();
+  for (const p of projects) {
+    for (const da of p.domainAnalytics ?? []) {
+      if (!uniqueDomainsMap.has(da.domain)) {
+        uniqueDomainsMap.set(da.domain, da);
+      }
+    }
+  }
+  const uniqueDomains = Array.from(uniqueDomainsMap.values());
+
   return (
     <div className="space-y-6">
       {/* Live Alerts Strip (only shown when real alerts exist) */}
@@ -400,7 +411,80 @@ export function ProjectsVisualTab({
       </div>
       )}
 
-      {/* Row 3: Elaborate Platform-by-Platform Breakdown */}
+      {/* Row 3: Cloudflare Website Traffic Summary (Overview) */}
+      {showOverview && uniqueDomains.length > 0 && (
+        <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-semibold text-slate-900">
+                Website Traffic & Views (Cloudflare • Last 7 Days)
+              </h3>
+              <p className="text-[11px] text-slate-500">
+                Live edge analytics across {uniqueDomains.map((d) => d.domain).join(' & ')}
+              </p>
+            </div>
+            <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+              Live
+            </span>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            {uniqueDomains.map((da) => (
+              <div
+                key={da.domain}
+                className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 space-y-3"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-semibold text-slate-900">{da.domain}</span>
+                  <span className="rounded border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-600">
+                    {da.planName} • SSL {da.sslMode}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                  <div>
+                    <span className="block text-[10px] uppercase text-slate-500">Visitors (7d)</span>
+                    <span className="text-base font-semibold text-slate-900 tabular-nums">
+                      {da.visitors7d.toLocaleString()}
+                    </span>
+                    <span className="block text-[10px] text-slate-500">
+                      Today: {da.visitorsToday.toLocaleString()}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] uppercase text-slate-500">Page Views</span>
+                    <span className="text-base font-semibold text-slate-900 tabular-nums">
+                      {da.pageViews7d.toLocaleString()}
+                    </span>
+                    <span className="block text-[10px] text-slate-500">
+                      Today: {da.pageViewsToday.toLocaleString()}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] uppercase text-slate-500">Requests</span>
+                    <span className="text-base font-semibold text-slate-900 tabular-nums">
+                      {da.requests7d.toLocaleString()}
+                    </span>
+                    <span className="block text-[10px] text-slate-500">
+                      {da.cacheHitRatePercent.toFixed(1)}% cached
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] uppercase text-slate-500">Threats</span>
+                    <span className="text-base font-semibold text-slate-900 tabular-nums">
+                      {da.threats7d.toLocaleString()}
+                    </span>
+                    <span className="block text-[10px] text-slate-500">
+                      5xx: {da.status5xx7d.toLocaleString()}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Row 4: Elaborate Platform-by-Platform Breakdown */}
       {showPlatforms && (
         <PlatformBreakdownSection
           projects={projects}
@@ -517,6 +601,54 @@ export function ProjectsVisualTab({
                   }
                 />
               </div>
+
+              {/* Inline Cloudflare Visitors & Page Views Strip */}
+              {(project.domainAnalytics ?? []).length > 0 && (
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5 rounded-lg border border-slate-200 bg-slate-50/70 px-4 py-3 text-xs">
+                  {project.domainAnalytics!.slice(0, 1).map((da) => (
+                    <div key={da.domain} className="contents">
+                      <div>
+                        <span className="block text-[10px] uppercase text-slate-500">
+                          Domain ({da.zoneStatus})
+                        </span>
+                        <span className="font-semibold text-slate-900">{da.domain}</span>
+                      </div>
+                      <div>
+                        <span className="block text-[10px] uppercase text-slate-500">
+                          Visitors (7d / Today)
+                        </span>
+                        <span className="font-semibold text-slate-900 tabular-nums">
+                          {da.visitors7d.toLocaleString()} / {da.visitorsToday.toLocaleString()}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="block text-[10px] uppercase text-slate-500">
+                          Page Views (7d / Today)
+                        </span>
+                        <span className="font-semibold text-slate-900 tabular-nums">
+                          {da.pageViews7d.toLocaleString()} / {da.pageViewsToday.toLocaleString()}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="block text-[10px] uppercase text-slate-500">
+                          Requests (7d)
+                        </span>
+                        <span className="font-semibold text-slate-900 tabular-nums">
+                          {da.requests7d.toLocaleString()} ({da.cacheHitRatePercent.toFixed(0)}% cached)
+                        </span>
+                      </div>
+                      <div>
+                        <span className="block text-[10px] uppercase text-slate-500">
+                          Threats Blocked
+                        </span>
+                        <span className="font-semibold text-slate-900 tabular-nums">
+                          {da.threats7d.toLocaleString()}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
 
               <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 pt-3 border-t border-slate-100">
                 {project.services.map((service) => (
